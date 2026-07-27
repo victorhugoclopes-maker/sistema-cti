@@ -306,6 +306,14 @@ function normalizarStatus(valor) {
   return 'aberta';
 }
 
+// Confere se uma data realmente existe no calendário (rejeita, por exemplo, 29/02/1900 — bug do Excel que acha que 1900 foi ano bissexto, mas não foi)
+function dataEhValida(ano, mes, dia) {
+  if (ano < 1901 || ano > 2100) return false;
+  if (mes < 1 || mes > 12) return false;
+  const d = new Date(ano, mes - 1, dia);
+  return d.getFullYear() === ano && (d.getMonth() + 1) === mes && d.getDate() === dia;
+}
+
 function converterDataPlanilha(valor) {
   if (!valor) return null;
   if (typeof valor === 'string' && (valor.includes('/') || valor.includes('.'))) {
@@ -315,13 +323,17 @@ function converterDataPlanilha(valor) {
       let [dia, mes, ano] = partes;
       if (ano.length === 2) ano = '20' + ano;
       if (dia.length <= 2 && mes.length <= 2 && ano.length === 4) {
+        if (!dataEhValida(parseInt(ano), parseInt(mes), parseInt(dia))) return null;
         return `${ano}-${mes.padStart(2,'0')}-${dia.padStart(2,'0')}`;
       }
     }
   }
   if (typeof valor === 'number') {
     const data = XLSX.SSF.parse_date_code(valor);
-    if (data) return `${data.y}-${String(data.m).padStart(2,'0')}-${String(data.d).padStart(2,'0')}`;
+    if (data && dataEhValida(data.y, data.m, data.d)) {
+      return `${data.y}-${String(data.m).padStart(2,'0')}-${String(data.d).padStart(2,'0')}`;
+    }
+    return null;
   }
   return null;
 }
