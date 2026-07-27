@@ -470,18 +470,38 @@ async function removerEquipamentosDuplicados() {
       }
     }
 
+    // Verificação final de verdade: confere no banco se ainda sobrou alguma OS presa em algum desses equipamentos
+    // (independe do que os passos anteriores "acharam" que tinha dado certo — isso aqui é a fonte da verdade)
+    resultado.innerHTML = '⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Conferindo se ainda sobrou alguma OS presa antes de apagar...';
+    const idsAindaPresos = new Set();
+    const TAMANHO_LOTE_CHECAGEM = 300;
+    for (let i = 0; i < idsParaRemover.length; i += TAMANHO_LOTE_CHECAGEM) {
+      const loteIds = idsParaRemover.slice(i, i + TAMANHO_LOTE_CHECAGEM);
+      const { data: presos } = await supabaseClient.from('ordens_servico').select('equipamento_id').in('equipamento_id', loteIds);
+      (presos || []).forEach(p => idsAindaPresos.add(p.equipamento_id));
+    }
+    if (idsAindaPresos.size > 0) {
+      for (let i = idsParaRemover.length - 1; i >= 0; i--) {
+        if (idsAindaPresos.has(idsParaRemover[i])) idsParaRemover.splice(i, 1);
+      }
+      alert(`Atenção: ${idsAindaPresos.size} equipamento(s) ainda têm OS vinculada de verdade — não vão ser excluídos, por segurança. O restante (${idsParaRemover.length}) vai ser removido normalmente.`);
+    }
+
     resultado.innerHTML = '⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Removendo equipamentos duplicados...';
     const TAMANHO_LOTE_DELETE = 300;
+    let removidos = 0;
     for (let i = 0; i < idsParaRemover.length; i += TAMANHO_LOTE_DELETE) {
       const loteIds = idsParaRemover.slice(i, i + TAMANHO_LOTE_DELETE);
       resultado.innerHTML = `⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Removendo equipamentos duplicados... (${Math.min(i + TAMANHO_LOTE_DELETE, idsParaRemover.length)}/${idsParaRemover.length})`;
       const { error } = await supabaseClient.from('equipamentos').delete().in('id', loteIds);
       if (error) {
-        alert('Erro ao remover: ' + error.message);
-        return;
+        // não trava tudo por causa de um lote — pula esse lote específico e continua com o resto
+        console.error('Erro no lote', i, error.message);
+        continue;
       }
+      removidos += loteIds.length;
     }
-    alert(`${idsParaRemover.length} equipamento(s) duplicado(s) removido(s).`);
+    alert(`${removidos} equipamento(s) duplicado(s) removido(s).`);
     resultado.innerHTML = '';
   } finally {
     processoEmAndamento = false;
