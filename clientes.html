@@ -373,6 +373,12 @@ async function corrigirNomesComCNPJ() {
   carregarClientes();
 }
 
+// Normaliza o número de série pra comparação: remove espaços, traços, pontos e deixa tudo minúsculo
+// (assim "123-456", "123 456" e "123.456" são todos reconhecidos como o mesmo número)
+function normalizarSerie(serie) {
+  return serie.trim().toLowerCase().replace(/[\s\-\.\/]/g, '');
+}
+
 async function verificarEquipamentosDuplicados() {
   const resultado = document.getElementById('resultadoDuplicados');
   resultado.innerHTML = '<p style="color:#9ca3af;">Verificando...</p>';
@@ -382,7 +388,7 @@ async function verificarEquipamentosDuplicados() {
   const grupos = {};
   (todosEquip || []).forEach(e => {
     if (!e.numero_serie) return;
-    const chave = `${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`;
+    const chave = `${e.cliente_id}|${normalizarSerie(e.numero_serie)}`;
     if (!grupos[chave]) grupos[chave] = [];
     grupos[chave].push(e);
   });
@@ -398,6 +404,7 @@ async function verificarEquipamentosDuplicados() {
   resultado.innerHTML = `
     <p style="margin-bottom:10px;">Encontrei <b>${duplicados.length}</b> equipamento(s) com duplicata — ${totalExtras} cópia(s) extra(s) no total (mantendo sempre a mais antiga de cada grupo).</p>
     <button class="perigo" onclick="removerEquipamentosDuplicados()">🗑️ Remover ${totalExtras} duplicata(s)</button>
+    <p style="font-size:12px;color:#6b7280;margin-top:8px;">Números de série parecidos (diferindo só em espaço, traço ou maiúscula/minúscula) agora também contam como duplicata.</p>
   `;
   window._gruposDuplicados = duplicados;
 }
