@@ -380,7 +380,7 @@ function normalizarSerie(serie) {
 }
 
 // Números de série genéricos/placeholder que NÃO devem ser usados pra agrupar (senão equipamentos diferentes viram "duplicata" um do outro)
-const SERIES_GENERICAS = new Set(['', 'sn', 'na', 'nao', 'naotem', 'semnumero', 'x', 'xx', 'xxx', '0', '00', '000', 'nda', 'nenhum']);
+const SERIES_GENERICAS = new Set(['', 'sn', 'na', 'nao', 'naotem', 'semnumero', 'x', 'xx', 'xxx', '0', '00', '000', 'nda', 'nenhum', 'lacre']);
 
 async function verificarEquipamentosDuplicados() {
   const resultado = document.getElementById('resultadoDuplicados');
