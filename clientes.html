@@ -415,29 +415,47 @@ async function removerEquipamentosDuplicados() {
 
   const idsParaRemover = [];
   duplicados.forEach(grupo => {
-    // mantém o primeiro (mais antigo, já que veio ordenado por criado_em), remove o resto
     grupo.slice(1).forEach(e => idsParaRemover.push(e.id));
   });
 
   const confirmar = confirm(`Isso vai remover ${idsParaRemover.length} equipamento(s) duplicado(s). As OS que apontavam pra eles continuam intactas (ficam vinculadas ao que restar). Confirma?`);
   if (!confirmar) return;
 
-  // atualiza as OS que apontavam pro equipamento duplicado, pra apontar pro que vai ficar
-  for (const grupo of duplicados) {
-    const manter = grupo[0];
-    const remover = grupo.slice(1);
-    for (const eq of remover) {
-      await supabaseClient.from('ordens_servico').update({ equipamento_id: manter.id }).eq('equipamento_id', eq.id);
-    }
-  }
+  const resultado = document.getElementById('resultadoDuplicados');
+  processoEmAndamento = true;
+  bloquearMenuDuranteProcesso(true);
 
-  const { error } = await supabaseClient.from('equipamentos').delete().in('id', idsParaRemover);
-  if (error) {
-    alert('Erro ao remover: ' + error.message);
-    return;
+  try {
+    // atualiza as OS em lotes paralelos (uma consulta por grupo, várias de uma vez, não uma por uma)
+    const TAMANHO_LOTE_PARALELO = 20;
+    for (let i = 0; i < duplicados.length; i += TAMANHO_LOTE_PARALELO) {
+      const lote = duplicados.slice(i, i + TAMANHO_LOTE_PARALELO);
+      resultado.innerHTML = `⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Realocando OS... (${Math.min(i + TAMANHO_LOTE_PARALELO, duplicados.length)}/${duplicados.length} grupos)`;
+
+      await Promise.all(lote.map(grupo => {
+        const manter = grupo[0];
+        const idsRemover = grupo.slice(1).map(e => e.id);
+        return supabaseClient.from('ordens_servico').update({ equipamento_id: manter.id }).in('equipamento_id', idsRemover);
+      }));
+    }
+
+    resultado.innerHTML = '⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Removendo equipamentos duplicados...';
+    const TAMANHO_LOTE_DELETE = 300;
+    for (let i = 0; i < idsParaRemover.length; i += TAMANHO_LOTE_DELETE) {
+      const loteIds = idsParaRemover.slice(i, i + TAMANHO_LOTE_DELETE);
+      resultado.innerHTML = `⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Removendo equipamentos duplicados... (${Math.min(i + TAMANHO_LOTE_DELETE, idsParaRemover.length)}/${idsParaRemover.length})`;
+      const { error } = await supabaseClient.from('equipamentos').delete().in('id', loteIds);
+      if (error) {
+        alert('Erro ao remover: ' + error.message);
+        return;
+      }
+    }
+    alert(`${idsParaRemover.length} equipamento(s) duplicado(s) removido(s).`);
+    resultado.innerHTML = '';
+  } finally {
+    processoEmAndamento = false;
+    bloquearMenuDuranteProcesso(false);
   }
-  alert(`${idsParaRemover.length} equipamento(s) duplicado(s) removido(s).`);
-  document.getElementById('resultadoDuplicados').innerHTML = '';
 }
 
 async function iniciarRemocaoClientesAutoOS() {
