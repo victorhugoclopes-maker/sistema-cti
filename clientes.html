@@ -377,7 +377,7 @@ async function verificarEquipamentosDuplicados() {
   const resultado = document.getElementById('resultadoDuplicados');
   resultado.innerHTML = '<p style="color:#9ca3af;">Verificando...</p>';
 
-  const { data: todosEquip } = await supabaseClient.from('equipamentos').select('id, cliente_id, numero_serie, tipo, marca, criado_em').order('criado_em');
+  const todosEquip = await buscarTodasLinhas('equipamentos', 'id, cliente_id, numero_serie, tipo, marca, criado_em', q => q.order('criado_em'));
 
   const grupos = {};
   (todosEquip || []).forEach(e => {
@@ -486,9 +486,26 @@ let clienteAtualId = null;
 
 let todosClientesCache = [];
 
+// O Supabase só devolve até 1000 linhas por consulta — essa função busca em blocos de 1000 até pegar tudo
+async function buscarTodasLinhas(tabela, selectStr, montarQuery) {
+  let todas = [];
+  let pagina = 0;
+  const TAMANHO_PAGINA = 1000;
+  while (true) {
+    let query = supabaseClient.from(tabela).select(selectStr).range(pagina * TAMANHO_PAGINA, pagina * TAMANHO_PAGINA + TAMANHO_PAGINA - 1);
+    if (montarQuery) query = montarQuery(query);
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    todas = todas.concat(data);
+    if (data.length < TAMANHO_PAGINA) break;
+    pagina++;
+  }
+  return todas;
+}
+
 async function carregarClientes() {
-  const { data } = await supabaseClient.from('clientes').select('*, equipamentos(id)').order('nome');
-  todosClientesCache = data || [];
+  todosClientesCache = await buscarTodasLinhas('clientes', '*, equipamentos(id)', q => q.order('nome'));
   renderizarTabelaClientes(todosClientesCache);
   verificarClientesParaCorrigir();
 }

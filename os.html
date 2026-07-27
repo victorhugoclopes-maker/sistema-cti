@@ -436,7 +436,7 @@ async function processarPlanilhaOS() {
   const input = document.getElementById('planilhaOSInput');
   if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
 
-  const { data: todosClientes } = await supabaseClient.from('clientes').select('id, nome, empresa');
+  const todosClientes = await buscarTodasLinhas('clientes', 'id, nome, empresa');
   clientesMapaNomes = {};
   clientesMapaCNPJ = {};
   (todosClientes || []).forEach(c => {
@@ -450,7 +450,7 @@ async function processarPlanilhaOS() {
     }
   });
 
-  const { data: todosEquipamentos } = await supabaseClient.from('equipamentos').select('id, cliente_id, numero_serie');
+  const todosEquipamentos = await buscarTodasLinhas('equipamentos', 'id, cliente_id, numero_serie');
   equipamentosMapaSerie = {};
   (todosEquipamentos || []).forEach(e => {
     if (e.numero_serie) equipamentosMapaSerie[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id;
@@ -724,7 +724,7 @@ async function processarPlanilhaOrcamento() {
   const input = document.getElementById('planilhaOrcamentoInput');
   if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
 
-  const { data: todosClientes } = await supabaseClient.from('clientes').select('id, nome, empresa');
+  const todosClientes = await buscarTodasLinhas('clientes', 'id, nome, empresa');
   const mapaNomes = {};
   const mapaCNPJ = {};
   (todosClientes || []).forEach(c => {
@@ -738,11 +738,11 @@ async function processarPlanilhaOrcamento() {
     }
   });
 
-  const { data: todasOS } = await supabaseClient.from('ordens_servico').select('id, numero_os, cliente_id, equipamento_id, status');
+  const todasOS = await buscarTodasLinhas('ordens_servico', 'id, numero_os, cliente_id, equipamento_id, status');
   const mapaOSPorNumero = {};
   (todasOS || []).forEach(os => { mapaOSPorNumero[os.numero_os.trim()] = os; });
 
-  const { data: todosEquipamentos } = await supabaseClient.from('equipamentos').select('id, cliente_id, numero_serie');
+  const todosEquipamentos = await buscarTodasLinhas('equipamentos', 'id, cliente_id, numero_serie');
   const mapaEquipSerie = {};
   (todosEquipamentos || []).forEach(e => {
     if (e.numero_serie) mapaEquipSerie[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id;
@@ -954,8 +954,7 @@ let equipamentosCache = [];
 let clientesTextoParaId = {};
 
 async function carregarClientesSelect() {
-  const { data } = await supabaseClient.from('clientes').select('id, nome, empresa').order('nome');
-  clientesCache = data || [];
+  clientesCache = await buscarTodasLinhas('clientes', 'id, nome, empresa', q => q.order('nome'));
 
   // monta texto de exibição único por cliente (se dois tiverem o mesmo nome, diferencia pela empresa)
   const contagemNomes = {};
@@ -1120,14 +1119,28 @@ async function iniciarRemocaoTodasOS() {
   carregarOS();
 }
 
+// O Supabase só devolve até 1000 linhas por consulta — essa função busca em blocos de 1000 até pegar tudo
+async function buscarTodasLinhas(tabela, selectStr, montarQuery) {
+  let todas = [];
+  let pagina = 0;
+  const TAMANHO_PAGINA = 1000;
+  while (true) {
+    let query = supabaseClient.from(tabela).select(selectStr).range(pagina * TAMANHO_PAGINA, pagina * TAMANHO_PAGINA + TAMANHO_PAGINA - 1);
+    if (montarQuery) query = montarQuery(query);
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    todas = todas.concat(data);
+    if (data.length < TAMANHO_PAGINA) break;
+    pagina++;
+  }
+  return todas;
+}
+
 let todasOSCache = [];
 
 async function carregarOS() {
-  const { data } = await supabaseClient
-    .from('ordens_servico')
-    .select('*, clientes(nome)')
-    .order('criado_em', { ascending: false });
-  todasOSCache = data || [];
+  todasOSCache = await buscarTodasLinhas('ordens_servico', '*, clientes(nome)', q => q.order('criado_em', { ascending: false }));
   popularFiltroAnoOS();
   filtrarOS();
 }
