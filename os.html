@@ -99,7 +99,17 @@
         </div>
         <div>
           <label>Equipamento</label>
-          <select id="equipamentoSelect"><option value="">Selecione o cliente primeiro</option></select>
+          <select id="equipamentoSelect" onchange="alternarNovoEquipamento()"><option value="">Selecione o cliente primeiro</option></select>
+          <button type="button" class="secundario" id="btnMostrarNovoEquip" onclick="alternarNovoEquipamento(true)" style="font-size:12px;padding:4px 10px;margin-top:4px;">+ Cadastrar novo equipamento</button>
+        </div>
+        <div id="blocoNovoEquipamento" style="display:none;grid-column:1 / -1;">
+          <div class="form-grid">
+            <div><label>Produto/Tipo</label><input id="novoEquipTipo" placeholder="Ex: Balança"></div>
+            <div><label>Marca</label><input id="novoEquipMarca"></div>
+            <div><label>Capacidade</label><input id="novoEquipCapacidade" placeholder="Ex: 15kg"></div>
+            <div><label>Nº de Série</label><input id="novoEquipSerie"></div>
+          </div>
+          <button type="button" class="secundario" onclick="alternarNovoEquipamento(false)" style="font-size:12px;padding:4px 10px;">Cancelar / usar equipamento já cadastrado</button>
         </div>
         <div>
           <label>Status</label>
@@ -996,6 +1006,22 @@ function preencherBuscaClientePorId(clienteId) {
   busca.value = textoEncontrado || cliente.nome;
 }
 
+function alternarNovoEquipamento(mostrar) {
+  // se chamado pelo onchange do select, só esconde o bloco novo quando um equipamento existente é escolhido
+  if (mostrar === undefined) {
+    if (document.getElementById('equipamentoSelect').value) {
+      document.getElementById('blocoNovoEquipamento').style.display = 'none';
+    }
+    return;
+  }
+  document.getElementById('blocoNovoEquipamento').style.display = mostrar ? 'block' : 'none';
+  if (mostrar) {
+    document.getElementById('equipamentoSelect').value = '';
+  } else {
+    ['novoEquipTipo','novoEquipMarca','novoEquipCapacidade','novoEquipSerie'].forEach(id => document.getElementById(id).value = '');
+  }
+}
+
 async function carregarEquipamentosDoCliente() {
   const clienteId = document.getElementById('clienteSelect').value;
   const select = document.getElementById('equipamentoSelect');
@@ -1229,6 +1255,7 @@ async function abrirOS(os) {
   preencherBuscaClientePorId(os.cliente_id || '');
   await carregarEquipamentosDoCliente();
   document.getElementById('equipamentoSelect').value = os.equipamento_id || '';
+  alternarNovoEquipamento(false);
 
   const { data: pecasUsadas } = await supabaseClient.from('os_pecas').select('*').eq('os_id', os.id);
   document.getElementById('tabelaPecasUsadas').innerHTML = '';
@@ -1329,11 +1356,29 @@ function coletarPecasDoFormulario() {
 async function salvarOS() {
   const id = document.getElementById('osId').value;
   const valorTotal = calcularOrcamento();
+  const clienteId = document.getElementById('clienteSelect').value || null;
+
+  // Se o usuário preencheu os campos de "novo equipamento", cadastra ele agora e usa o ID dele
+  let equipamentoIdFinal = document.getElementById('equipamentoSelect').value || null;
+  const novoTipo = document.getElementById('novoEquipTipo').value.trim();
+  const novoMarca = document.getElementById('novoEquipMarca').value.trim();
+  const novaCapacidade = document.getElementById('novoEquipCapacidade').value.trim();
+  const novaSerie = document.getElementById('novoEquipSerie').value.trim();
+
+  if (!equipamentoIdFinal && (novoTipo || novaSerie)) {
+    if (!clienteId) { alert('Selecione o cliente antes de cadastrar um equipamento novo.'); return; }
+    const { data: novoEquip, error: erroEquip } = await supabaseClient.from('equipamentos').insert({
+      cliente_id: clienteId, tipo: novoTipo, marca: novoMarca, capacidade: novaCapacidade, numero_serie: novaSerie,
+    }).select().single();
+    if (erroEquip) { alert('Erro ao cadastrar equipamento: ' + erroEquip.message); return; }
+    equipamentoIdFinal = novoEquip.id;
+  }
+
   const registro = {
     numero_os: document.getElementById('numeroOS').value,
     orcamento: document.getElementById('orcamento').value,
-    cliente_id: document.getElementById('clienteSelect').value || null,
-    equipamento_id: document.getElementById('equipamentoSelect').value || null,
+    cliente_id: clienteId,
+    equipamento_id: equipamentoIdFinal,
     status: document.getElementById('status').value,
     valor: valorTotal.toFixed(2),
     mao_de_obra: parseFloat(document.getElementById('maoDeObra').value) || 0,
@@ -1428,6 +1473,7 @@ function limparForm() {
   document.getElementById('clienteSelect').value = '';
   document.getElementById('clienteBusca').value = '';
   document.getElementById('equipamentoSelect').innerHTML = '<option value="">Selecione o cliente primeiro</option>';
+  alternarNovoEquipamento(false);
   document.getElementById('tabelaPecasUsadas').innerHTML = '';
   document.getElementById('btnImprimir').style.display = 'none';
   document.getElementById('btnOrcamento').style.display = 'none';
