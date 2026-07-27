@@ -427,16 +427,42 @@ async function removerEquipamentosDuplicados() {
 
   try {
     // atualiza as OS em lotes paralelos (uma consulta por grupo, várias de uma vez, não uma por uma)
-    const TAMANHO_LOTE_PARALELO = 20;
+    const TAMANHO_LOTE_PARALELO = 15;
+    const gruposComErro = [];
+
     for (let i = 0; i < duplicados.length; i += TAMANHO_LOTE_PARALELO) {
       const lote = duplicados.slice(i, i + TAMANHO_LOTE_PARALELO);
       resultado.innerHTML = `⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Realocando OS... (${Math.min(i + TAMANHO_LOTE_PARALELO, duplicados.length)}/${duplicados.length} grupos)`;
 
-      await Promise.all(lote.map(grupo => {
+      const resultados = await Promise.all(lote.map(async grupo => {
         const manter = grupo[0];
         const idsRemover = grupo.slice(1).map(e => e.id);
-        return supabaseClient.from('ordens_servico').update({ equipamento_id: manter.id }).in('equipamento_id', idsRemover);
+        const { error } = await supabaseClient.from('ordens_servico').update({ equipamento_id: manter.id }).in('equipamento_id', idsRemover);
+        return { grupo, error };
       }));
+
+      resultados.forEach(r => { if (r.error) gruposComErro.push(r.grupo); });
+    }
+
+    // tenta de novo, uma vez, os grupos que falharam (pode ser instabilidade momentânea de rede)
+    if (gruposComErro.length > 0) {
+      resultado.innerHTML = `⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Tentando de novo ${gruposComErro.length} grupo(s) que falharam...`;
+      const aindaComErro = [];
+      for (const grupo of gruposComErro) {
+        const manter = grupo[0];
+        const idsRemover = grupo.slice(1).map(e => e.id);
+        const { error } = await supabaseClient.from('ordens_servico').update({ equipamento_id: manter.id }).in('equipamento_id', idsRemover);
+        if (error) aindaComErro.push(grupo);
+      }
+      if (aindaComErro.length > 0) {
+        // remove da lista de exclusão os equipamentos cujas OS não conseguimos realocar (evita o erro de chave estrangeira)
+        const idsProblematicos = new Set();
+        aindaComErro.forEach(g => g.slice(1).forEach(e => idsProblematicos.add(e.id)));
+        for (let i = idsParaRemover.length - 1; i >= 0; i--) {
+          if (idsProblematicos.has(idsParaRemover[i])) idsParaRemover.splice(i, 1);
+        }
+        alert(`Atenção: ${aindaComErro.length} grupo(s) não conseguiram ser realocados mesmo após tentar de novo — esses equipamentos NÃO serão excluídos por segurança, pra não perder o vínculo com a OS. O restante vai ser removido normalmente.`);
+      }
     }
 
     resultado.innerHTML = '⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Removendo equipamentos duplicados...';
