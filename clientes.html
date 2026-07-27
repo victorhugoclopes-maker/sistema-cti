@@ -379,6 +379,9 @@ function normalizarSerie(serie) {
   return serie.trim().toLowerCase().replace(/[\s\-\.\/]/g, '');
 }
 
+// Números de série genéricos/placeholder que NÃO devem ser usados pra agrupar (senão equipamentos diferentes viram "duplicata" um do outro)
+const SERIES_GENERICAS = new Set(['', 'sn', 'na', 'nao', 'naotem', 'semnumero', 'x', 'xx', 'xxx', '0', '00', '000', 'nda', 'nenhum']);
+
 async function verificarEquipamentosDuplicados() {
   const resultado = document.getElementById('resultadoDuplicados');
   resultado.innerHTML = '<p style="color:#9ca3af;">Verificando...</p>';
@@ -388,7 +391,9 @@ async function verificarEquipamentosDuplicados() {
   const grupos = {};
   (todosEquip || []).forEach(e => {
     if (!e.numero_serie) return;
-    const chave = `${e.cliente_id}|${normalizarSerie(e.numero_serie)}`;
+    const serieNormalizada = normalizarSerie(e.numero_serie);
+    if (serieNormalizada.length < 3 || SERIES_GENERICAS.has(serieNormalizada)) return; // ignora série vazia/genérica demais — não é identificador confiável
+    const chave = `${e.cliente_id}|${serieNormalizada}`;
     if (!grupos[chave]) grupos[chave] = [];
     grupos[chave].push(e);
   });
