@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTI Máquinas - Estoque de Etiquetas</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/nfe.js"></script>
+</head>
+<body>
+  <div class="topbar">
+    <h1>CTI Máquinas</h1>
+    <nav>
+      <a href="dashboard.html">Início</a>
+      <a href="clientes.html">Clientes</a>
+      <a href="os.html">Ordens de Serviço</a>
+      <a href="estoque.html">Estoque (Peças)</a>
+      <a href="estoque_balancas.html">Estoque (Balanças)</a>
+      <a href="estoque_etiquetas.html" class="ativo">Estoque (Etiquetas)</a>
+      <a href="vendas.html">Vendas</a>
+      <a href="lacres.html">Lacres</a>
+      <a href="relatorios.html">Relatórios</a>
+      <a href="exportar.html">Exportar</a>
+      <a href="validador.html">Validador MGV</a>
+      <a href="#" onclick="fazerLogout()">Sair</a>
+    </nav>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h2>Importar Nota Fiscal (entrada de etiquetas)</h2>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+        Selecione o arquivo XML da NF-e. O sistema lê os itens automaticamente — você confirma antes de dar entrada no estoque de etiquetas.
+      </p>
+      <input type="file" id="xmlInputEtiquetas" accept=".xml">
+      <div class="acoes">
+        <button onclick="processarXmlEtiquetas()">Ler Nota Fiscal</button>
+      </div>
+    </div>
+
+    <div class="card" id="previewCardEtiquetasNF" style="display:none;">
+      <h2>Itens encontrados na nota <span id="numeroNotaTituloEtiquetas"></span></h2>
+      <table>
+        <thead><tr><th>Código</th><th>Nome</th><th>Qtd</th><th>Unid.</th><th>Valor Unit.</th></tr></thead>
+        <tbody id="tabelaPreviewEtiquetasNF"></tbody>
+      </table>
+      <div class="acoes">
+        <button onclick="confirmarImportacaoEtiquetasNF()">Confirmar entrada no estoque</button>
+        <button class="secundario" onclick="document.getElementById('previewCardEtiquetasNF').style.display='none'">Cancelar</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Importar Etiquetas de Planilha</h2>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+        Aceita .xlsx ou .csv. Reconhece colunas como <b>Tamanho</b>, <b>Tipo</b>, <b>Quantidade</b>, <b>Preço Custo/Venda</b>, <b>Código</b>.
+        Se já existir uma etiqueta com o mesmo tamanho+tipo, a quantidade é somada.
+      </p>
+      <input type="file" id="planilhaEtiquetasInput" accept=".xlsx,.xls,.csv">
+      <div class="acoes">
+        <button onclick="processarPlanilhaEtiquetas()">Ler Planilha</button>
+      </div>
+    </div>
+
+    <div class="card" id="previewImportEtiquetasCard" style="display:none;">
+      <h2>Confirme as etiquetas encontradas</h2>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoImportEtiquetas"></p>
+      <table>
+        <thead><tr><th>Tamanho</th><th>Tipo</th><th>Quantidade</th></tr></thead>
+        <tbody id="tabelaPreviewImportEtiquetas"></tbody>
+      </table>
+      <div class="acoes">
+        <button onclick="confirmarImportEtiquetas(event)">Importar todas</button>
+        <button class="secundario" onclick="document.getElementById('previewImportEtiquetasCard').style.display='none'">Cancelar</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="tituloFormEtiqueta">Adicionar Etiqueta ao Estoque</h2>
+      <input type="hidden" id="etiquetaId">
+      <div class="form-grid">
+        <div><label>Código</label><input id="etiquetaCodigo"></div>
+        <div><label>Tamanho</label><input id="etiquetaTamanho" placeholder="Ex: 40x40mm"></div>
+        <div><label>Tipo</label><input id="etiquetaTipo" placeholder="Ex: Térmica, Adesiva Comum"></div>
+        <div><label>Unidade</label>
+          <select id="etiquetaUnidade">
+            <option value="Rolo">Rolo</option>
+            <option value="Milheiro">Milheiro</option>
+            <option value="Un">Unidade</option>
+          </select>
+        </div>
+        <div><label>Quantidade em estoque</label><input type="number" id="etiquetaQuantidade" step="1"></div>
+        <div><label>Estoque mínimo (alerta)</label><input type="number" id="etiquetaEstoqueMinimo" step="1" value="0"></div>
+        <div><label>Preço de custo</label><input type="number" id="etiquetaPrecoCusto" step="0.01"></div>
+        <div><label>Preço de venda</label><input type="number" id="etiquetaPrecoVenda" step="0.01"></div>
+      </div>
+      <label>Observações</label>
+      <textarea id="etiquetaObservacoes"></textarea>
+      <div class="acoes">
+        <button onclick="salvarEtiqueta()">Salvar</button>
+        <button class="secundario" onclick="limparFormEtiqueta()">Limpar</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Etiquetas em Estoque</h2>
+      <input type="text" id="buscaEtiqueta" placeholder="🔍 Buscar por tamanho, tipo ou código..." oninput="filtrarEtiquetas()" style="margin-bottom:14px;">
+      <table>
+        <thead><tr><th>Código</th><th>Tamanho</th><th>Tipo</th><th>Qtd</th><th>Preço venda</th><th></th></tr></thead>
+        <tbody id="tabelaEtiquetas"></tbody>
+      </table>
+    </div>
+  </div>
+
+<script src="js/config.js"></script>
+<script>
+// ============================================
+// IMPORTAÇÃO DE NOTA FISCAL (XML)
+// ============================================
+let itensImportadosEtiquetas = [];
+let numeroNotaAtualEtiquetas = '';
+
+function processarXmlEtiquetas() {
+  const input = document.getElementById('xmlInputEtiquetas');
+  if (!input.files.length) { alert('Selecione o arquivo XML primeiro'); return; }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const resultado = lerXmlNFe(e.target.result);
+      itensImportadosEtiquetas = resultado.itens;
+      numeroNotaAtualEtiquetas = resultado.numeroNota;
+      exibirPreviewEtiquetasNF(resultado);
+    } catch (err) {
+      alert('Erro ao ler o XML: ' + err.message);
+    }
+  };
+  reader.readAsText(input.files[0], 'UTF-8');
+}
+
+function exibirPreviewEtiquetasNF(resultado) {
+  document.getElementById('previewCardEtiquetasNF').style.display = 'block';
+  document.getElementById('numeroNotaTituloEtiquetas').textContent = resultado.numeroNota ? `nº ${resultado.numeroNota}` : '';
+  const tbody = document.getElementById('tabelaPreviewEtiquetasNF');
+  tbody.innerHTML = '';
+  resultado.itens.forEach(item => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${item.codigo}</td><td>${item.nome}</td><td>${item.quantidade}</td><td>${item.unidade}</td><td>R$ ${item.valorUnitario.toFixed(2)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+async function confirmarImportacaoEtiquetasNF() {
+  for (const item of itensImportadosEtiquetas) {
+    let existente = null;
+    if (item.codigo) {
+      const { data } = await supabaseClient.from('etiquetas_estoque').select('*').eq('codigo', item.codigo).limit(1);
+      if (data && data.length) existente = data[0];
+    }
+
+    if (existente) {
+      const novaQtd = (parseFloat(existente.quantidade) || 0) + item.quantidade;
+      await supabaseClient.from('etiquetas_estoque').update({ quantidade: novaQtd, preco_custo: item.valorUnitario }).eq('id', existente.id);
+    } else {
+      await supabaseClient.from('etiquetas_estoque').insert({
+        codigo: item.codigo, tamanho: item.nome, quantidade: item.quantidade, preco_custo: item.valorUnitario
+      });
+    }
+  }
+  alert('Estoque de etiquetas atualizado com sucesso!');
+  document.getElementById('previewCardEtiquetasNF').style.display = 'none';
+  document.getElementById('xmlInputEtiquetas').value = '';
+  carregarEtiquetas();
+}
+
+let todasEtiquetasCache = [];
+
+async function carregarEtiquetas() {
+  const { data } = await supabaseClient.from('etiquetas_estoque').select('*').order('tamanho');
+  todasEtiquetasCache = data || [];
+  renderizarTabelaEtiquetas(todasEtiquetasCache);
+}
+
+function renderizarTabelaEtiquetas(lista) {
+  const tbody = document.getElementById('tabelaEtiquetas');
+  tbody.innerHTML = '';
+  lista.forEach(b => {
+    const tr = document.createElement('tr');
+    const alerta = b.estoque_minimo > 0 && b.quantidade <= b.estoque_minimo;
+    tr.innerHTML = `<td>${b.codigo || '-'}</td><td>${b.tamanho}${alerta ? ' ⚠️' : ''}</td><td>${b.tipo || '-'}</td>
+      <td>${b.quantidade}</td><td>R$ ${b.preco_venda ? Number(b.preco_venda).toFixed(2) : '-'}</td>
+      <td><button class="secundario" onclick='editarEtiqueta(${JSON.stringify(b)})'>Editar</button></td>`;
+    tbody.appendChild(tr);
+  });
+  if (lista.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="vazio">Nenhuma etiqueta encontrada</td></tr>';
+  }
+}
+
+function filtrarEtiquetas() {
+  const termo = document.getElementById('buscaEtiqueta').value.trim().toLowerCase();
+  if (!termo) { renderizarTabelaEtiquetas(todasEtiquetasCache); return; }
+  const filtradas = todasEtiquetasCache.filter(b =>
+    (b.tamanho || '').toLowerCase().includes(termo) ||
+    (b.tipo || '').toLowerCase().includes(termo) ||
+    (b.codigo || '').toLowerCase().includes(termo)
+  );
+  renderizarTabelaEtiquetas(filtradas);
+}
+
+function editarEtiqueta(b) {
+  document.getElementById('tituloFormEtiqueta').textContent = 'Editar Etiqueta';
+  document.getElementById('etiquetaId').value = b.id;
+  document.getElementById('etiquetaCodigo').value = b.codigo || '';
+  document.getElementById('etiquetaTamanho').value = b.tamanho || '';
+  document.getElementById('etiquetaTipo').value = b.tipo || '';
+  document.getElementById('etiquetaUnidade').value = b.unidade || 'Rolo';
+  document.getElementById('etiquetaQuantidade').value = b.quantidade || 0;
+  document.getElementById('etiquetaEstoqueMinimo').value = b.estoque_minimo || 0;
+  document.getElementById('etiquetaPrecoCusto').value = b.preco_custo || '';
+  document.getElementById('etiquetaPrecoVenda').value = b.preco_venda || '';
+  document.getElementById('etiquetaObservacoes').value = b.observacoes || '';
+  window.scrollTo(0,0);
+}
+
+async function salvarEtiqueta() {
+  const id = document.getElementById('etiquetaId').value;
+  const registro = {
+    codigo: document.getElementById('etiquetaCodigo').value,
+    tamanho: document.getElementById('etiquetaTamanho').value,
+    tipo: document.getElementById('etiquetaTipo').value,
+    unidade: document.getElementById('etiquetaUnidade').value,
+    quantidade: parseFloat(document.getElementById('etiquetaQuantidade').value) || 0,
+    estoque_minimo: parseFloat(document.getElementById('etiquetaEstoqueMinimo').value) || 0,
+    preco_custo: parseFloat(document.getElementById('etiquetaPrecoCusto').value) || null,
+    preco_venda: parseFloat(document.getElementById('etiquetaPrecoVenda').value) || null,
+    observacoes: document.getElementById('etiquetaObservacoes').value,
+  };
+  if (!registro.tamanho) { alert('Preencha o tamanho da etiqueta'); return; }
+
+  if (id) {
+    await supabaseClient.from('etiquetas_estoque').update(registro).eq('id', id);
+  } else {
+    await supabaseClient.from('etiquetas_estoque').insert(registro);
+  }
+  limparFormEtiqueta();
+  carregarEtiquetas();
+}
+
+function limparFormEtiqueta() {
+  document.getElementById('tituloFormEtiqueta').textContent = 'Adicionar Etiqueta ao Estoque';
+  document.getElementById('etiquetaId').value = '';
+  ['etiquetaCodigo','etiquetaTamanho','etiquetaTipo','etiquetaPrecoCusto','etiquetaPrecoVenda','etiquetaObservacoes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('etiquetaQuantidade').value = '';
+  document.getElementById('etiquetaEstoqueMinimo').value = 0;
+  document.getElementById('etiquetaUnidade').value = 'Rolo';
+}
+
+// ============================================
+// IMPORTAÇÃO DE PLANILHA
+// ============================================
+let etiquetasParaImportar = [];
+
+const MAPA_COLUNAS_ETIQUETAS = {
+  tamanho: ['tamanho', 'medida', 'dimensao', 'dimensão'],
+  tipo: ['tipo', 'material'],
+  unidade: ['unidade', 'un'],
+  codigo: ['código', 'codigo'],
+  quantidade: ['quantidade', 'estoque', 'qtd'],
+  estoqueMinimo: ['estoque mínimo', 'estoque minimo', 'meta'],
+  precoCusto: ['preço custo', 'preco custo'],
+  precoVenda: ['preço venda', 'preco venda'],
+};
+
+function identificarColunaEtiquetas(cabecalho) {
+  const c = cabecalho.trim().toLowerCase();
+  for (const [campo, opcoes] of Object.entries(MAPA_COLUNAS_ETIQUETAS)) {
+    if (opcoes.includes(c)) return campo;
+  }
+  return null;
+}
+
+function localizarCabecalhoEtiquetas(workbook, sinonimos) {
+  const aba = workbook.Sheets[workbook.SheetNames[0]];
+  const todasLinhas = XLSX.utils.sheet_to_json(aba, { header: 1, defval: '' });
+  let melhorLinha = 0, melhorPontuacao = -1;
+  for (let i = 0; i < Math.min(10, todasLinhas.length); i++) {
+    let pontuacao = 0;
+    (todasLinhas[i] || []).forEach(cel => {
+      const c = (cel || '').toString().trim().toLowerCase();
+      if (sinonimos.has(c)) pontuacao++;
+    });
+    if (pontuacao > melhorPontuacao) { melhorPontuacao = pontuacao; melhorLinha = i; }
+  }
+  const cabecalhos = (todasLinhas[melhorLinha] || []).map(c => (c || '').toString().trim());
+  const linhas = todasLinhas.slice(melhorLinha + 1)
+    .map(linhaArr => {
+      const obj = {};
+      cabecalhos.forEach((cab, idx) => { if (cab) obj[cab] = linhaArr[idx] !== undefined ? linhaArr[idx] : ''; });
+      return obj;
+    })
+    .filter(obj => Object.values(obj).some(v => v !== ''));
+  return { linhas };
+}
+
+function processarPlanilhaEtiquetas() {
+  const input = document.getElementById('planilhaEtiquetasInput');
+  if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const workbook = XLSX.read(e.target.result, { type: 'array' });
+      const sinonimos = new Set(Object.values(MAPA_COLUNAS_ETIQUETAS).flat());
+      const { linhas } = localizarCabecalhoEtiquetas(workbook, sinonimos);
+      if (linhas.length === 0) throw new Error('Planilha vazia ou não consegui encontrar a linha de cabeçalho.');
+
+      const cabecalhos = Object.keys(linhas[0]);
+      const mapa = {};
+      cabecalhos.forEach(cab => {
+        const campo = identificarColunaEtiquetas(cab);
+        if (campo) mapa[campo] = cab;
+      });
+
+      if (!mapa.tamanho) throw new Error('Não encontrei uma coluna de "Tamanho". Verifique o título das colunas.');
+
+      etiquetasParaImportar = linhas.map(linha => ({
+        tamanho: (linha[mapa.tamanho] || '').toString().trim(),
+        tipo: mapa.tipo ? (linha[mapa.tipo] || '').toString().trim() : '',
+        unidade: mapa.unidade ? (linha[mapa.unidade] || '').toString().trim() : 'Rolo',
+        codigo: mapa.codigo ? (linha[mapa.codigo] || '').toString().trim() : '',
+        quantidade: mapa.quantidade ? parseFloat(linha[mapa.quantidade]) || 0 : 0,
+        estoque_minimo: mapa.estoqueMinimo ? parseFloat(linha[mapa.estoqueMinimo]) || 0 : 0,
+        preco_custo: mapa.precoCusto ? parseFloat(linha[mapa.precoCusto]) || null : null,
+        preco_venda: mapa.precoVenda ? parseFloat(linha[mapa.precoVenda]) || null : null,
+      })).filter(b => b.tamanho);
+
+      exibirPreviewImportEtiquetas();
+    } catch (err) {
+      alert('Erro ao ler a planilha: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(input.files[0]);
+}
+
+function exibirPreviewImportEtiquetas() {
+  document.getElementById('previewImportEtiquetasCard').style.display = 'block';
+  document.getElementById('resumoImportEtiquetas').textContent = `${etiquetasParaImportar.length} etiqueta(s) encontrada(s).`;
+  const tbody = document.getElementById('tabelaPreviewImportEtiquetas');
+  tbody.innerHTML = '';
+  etiquetasParaImportar.slice(0, 300).forEach(b => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${b.tamanho}</td><td>${b.tipo || '-'}</td><td>${b.quantidade}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+async function confirmarImportEtiquetas(event) {
+  const btn = event.target;
+  btn.disabled = true;
+  btn.textContent = 'Importando...';
+
+  try {
+    const { data: existentes } = await supabaseClient.from('etiquetas_estoque').select('id, tamanho, tipo, quantidade');
+    const mapaExistentes = {};
+    (existentes || []).forEach(b => {
+      const chave = `${b.tamanho.trim().toLowerCase()}|${(b.tipo || '').trim().toLowerCase()}`;
+      mapaExistentes[chave] = b;
+    });
+
+    const novas = [];
+    const atualizacoes = [];
+    etiquetasParaImportar.forEach(b => {
+      const chave = `${b.tamanho.trim().toLowerCase()}|${(b.tipo || '').trim().toLowerCase()}`;
+      const existente = mapaExistentes[chave];
+      if (existente) {
+        atualizacoes.push({ id: existente.id, quantidade: (parseFloat(existente.quantidade) || 0) + b.quantidade });
+      } else {
+        novas.push(b);
+      }
+    });
+
+    if (novas.length > 0) {
+      const { error } = await supabaseClient.from('etiquetas_estoque').insert(novas);
+      if (error) throw error;
+    }
+    for (const upd of atualizacoes) {
+      await supabaseClient.from('etiquetas_estoque').update({ quantidade: upd.quantidade }).eq('id', upd.id);
+    }
+
+    alert(`${novas.length} etiqueta(s) nova(s) criada(s), ${atualizacoes.length} atualizada(s) (quantidade somada).`);
+    document.getElementById('previewImportEtiquetasCard').style.display = 'none';
+    document.getElementById('planilhaEtiquetasInput').value = '';
+    etiquetasParaImportar = [];
+    carregarEtiquetas();
+  } catch (err) {
+    alert('Erro ao importar: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Importar todas';
+  }
+}
+
+(async () => {
+  await protegerPagina();
+  carregarEtiquetas();
+})();
+</script>
+</body>
+</html>
