@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buscar Nomes por CNPJ</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; background: #f4f5f7; margin: 0; padding: 20px; }
+  .container { max-width: 700px; margin: 0 auto; }
+  .card { background: white; border-radius: 8px; padding: 24px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  h1 { font-size: 20px; margin-bottom: 8px; }
+  p { color: #6b7280; font-size: 14px; line-height: 1.5; }
+  input[type=file] { margin: 12px 0; }
+  button { background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-size: 14px; cursor: pointer; margin-top: 10px; }
+  button:disabled { background: #9ca3af; cursor: not-allowed; }
+  .progresso { margin-top: 16px; font-size: 14px; color: #374151; }
+  .barra-fundo { background: #e5e7eb; border-radius: 8px; height: 10px; margin-top: 6px; overflow: hidden; }
+  .barra-cheia { background: #2563eb; height: 100%; width: 0%; transition: width 0.2s; }
+  .log { margin-top: 16px; max-height: 250px; overflow-y: auto; font-size: 12px; font-family: monospace; background: #f9fafb; padding: 10px; border-radius: 6px; }
+  .log div { padding: 2px 0; }
+  .sucesso { color: #065f46; }
+  .falha { color: #b91c1c; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>🔍 Buscar Nomes de Empresa por CNPJ</h1>
+    <p>Sobe uma planilha com uma coluna de <b>CNPJ</b> (e opcionalmente uma coluna de <b>Cliente/Empresa</b> — só preenche quando estiver vazia). A ferramenta consulta a Receita Federal (API pública e gratuita) pra cada CNPJ único, e no final gera uma planilha nova pra você baixar, já com os nomes preenchidos.</p>
+    <p>Roda tudo aqui no seu navegador — não manda nada pra nenhum servidor além da consulta pública de CNPJ.</p>
+    <input type="file" id="arquivoInput" accept=".xlsx,.xls,.csv">
+    <br>
+    <button id="btnProcessar" onclick="processar()">Processar Planilha</button>
+
+    <div class="progresso" id="progressoTexto" style="display:none;"></div>
+    <div class="barra-fundo" id="barraFundo" style="display:none;">
+      <div class="barra-cheia" id="barraCheia"></div>
+    </div>
+    <div class="log" id="logArea" style="display:none;"></div>
+  </div>
+</div>
+
+<script>
+function localizarCabecalhoEDados(workbook, sinonimosConhecidos) {
+  const aba = workbook.Sheets[workbook.SheetNames[0]];
+  const todasLinhas = XLSX.utils.sheet_to_json(aba, { header: 1, defval: '' });
+  let melhorLinha = 0, melhorPontuacao = -1;
+  for (let i = 0; i < Math.min(10, todasLinhas.length); i++) {
+    let pontuacao = 0;
+    (todasLinhas[i] || []).forEach(cel => {
+      const c = (cel || '').toString().trim().toLowerCase();
+      if (sinonimosConhecidos.has(c)) pontuacao++;
+    });
+    if (pontuacao > melhorPontuacao) { melhorPontuacao = pontuacao; melhorLinha = i; }
+  }
+  const cabecalhos = (todasLinhas[melhorLinha] || []).map(c => (c || '').toString().trim());
+  const linhasBrutas = todasLinhas.slice(melhorLinha + 1);
+  return { cabecalhos, linhasBrutas, indiceCabecalho: melhorLinha, todasLinhas };
+}
+
+function identificarColunaCNPJ(cab) {
+  const c = cab.trim().toLowerCase();
+  return ['cnpj', 'cnpj cliente'].includes(c);
+}
+function identificarColunaCliente(cab) {
+  const c = cab.trim().toLowerCase();
+  return ['cliente', 'cliente / empresa', 'cliente/empresa', 'empresa', 'nome do cliente'].includes(c);
+}
+
+async function buscarNomeEmpresaPorCNPJ(cnpj) {
+  try {
+    const resp = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
+    if (!resp.ok) return null;
+    const dados = await resp.json();
+    return dados.nome_fantasia || dados.razao_social || null;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function processar() {
+  const input = document.getElementById('arquivoInput');
+  if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
+
+  const btn = document.getElementById('btnProcessar');
+  btn.disabled = true;
+  btn.textContent = 'Lendo planilha...';
+
+  const arrayBuffer = await input.files[0].arrayBuffer();
+  const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+
+  const sinonimos = new Set(['cnpj', 'cnpj cliente', 'cliente', 'cliente / empresa', 'cliente/empresa', 'empresa', 'nome do cliente']);
+  const { cabecalhos, linhasBrutas, indiceCabecalho, todasLinhas } = localizarCabecalhoEDados(workbook, sinonimos);
+
+  let idxCNPJ = -1, idxCliente = -1;
+  cabecalhos.forEach((cab, i) => {
+    if (identificarColunaCNPJ(cab)) idxCNPJ = i;
+    if (identificarColunaCliente(cab)) idxCliente = i;
+  });
+
+  if (idxCNPJ === -1) {
+    alert('Não encontrei uma coluna de CNPJ na planilha. Verifique se existe uma coluna chamada "CNPJ" ou "CNPJ Cliente".');
+    btn.disabled = false;
+    btn.textContent = 'Processar Planilha';
+    return;
+  }
+  if (idxCliente === -1) {
+    alert('Não encontrei uma coluna de Cliente/Empresa. A ferramenta precisa dela pra saber quais linhas já têm nome preenchido.');
+    btn.disabled = false;
+    btn.textContent = 'Processar Planilha';
+    return;
+  }
+
+  // monta lista de CNPJs únicos que precisam de busca (linha sem nome, com CNPJ válido)
+  const cnpjsParaBuscar = new Set();
+  linhasBrutas.forEach(linha => {
+    const nome = (linha[idxCliente] || '').toString().trim();
+    const cnpjBruto = (linha[idxCNPJ] || '').toString().replace(/\D/g, '');
+    if (!nome && cnpjBruto.length === 14) cnpjsParaBuscar.add(cnpjBruto);
+  });
+
+  const listaCNPJs = [...cnpjsParaBuscar];
+  document.getElementById('progressoTexto').style.display = 'block';
+  document.getElementById('barraFundo').style.display = 'block';
+  document.getElementById('logArea').style.display = 'block';
+  const logArea = document.getElementById('logArea');
+  const barraCheia = document.getElementById('barraCheia');
+  const progressoTexto = document.getElementById('progressoTexto');
+
+  const mapaResultados = {};
+  for (let i = 0; i < listaCNPJs.length; i++) {
+    const cnpj = listaCNPJs[i];
+    progressoTexto.textContent = `Buscando ${i + 1} de ${listaCNPJs.length} — CNPJ ${cnpj}`;
+    barraCheia.style.width = `${((i + 1) / listaCNPJs.length) * 100}%`;
+    btn.textContent = `Processando... (${i + 1}/${listaCNPJs.length})`;
+
+    const nome = await buscarNomeEmpresaPorCNPJ(cnpj);
+    mapaResultados[cnpj] = nome;
+
+    const linhaLog = document.createElement('div');
+    if (nome) {
+      linhaLog.className = 'sucesso';
+      linhaLog.textContent = `✔ ${cnpj} → ${nome}`;
+    } else {
+      linhaLog.className = 'falha';
+      linhaLog.textContent = `✘ ${cnpj} → não encontrado`;
+    }
+    logArea.appendChild(linhaLog);
+    logArea.scrollTop = logArea.scrollHeight;
+
+    await new Promise(r => setTimeout(r, 400));
+  }
+
+  // preenche o nome nas linhas originais (mantendo tudo mais intacto)
+  let preenchidos = 0;
+  linhasBrutas.forEach(linha => {
+    const nome = (linha[idxCliente] || '').toString().trim();
+    const cnpjBruto = (linha[idxCNPJ] || '').toString().replace(/\D/g, '');
+    if (!nome && cnpjBruto.length === 14 && mapaResultados[cnpjBruto]) {
+      linha[idxCliente] = mapaResultados[cnpjBruto];
+      preenchidos++;
+    }
+  });
+
+  // reconstrói a planilha completa (preservando linhas antes do cabeçalho, tipo título)
+  const linhasFinais = [...todasLinhas.slice(0, indiceCabecalho + 1), ...linhasBrutas];
+  const novaAba = XLSX.utils.aoa_to_sheet(linhasFinais);
+  const novoLivro = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(novoLivro, novaAba, 'Dados Corrigidos');
+  XLSX.writeFile(novoLivro, 'planilha_com_nomes_preenchidos.xlsx');
+
+  progressoTexto.textContent = `Concluído! ${preenchidos} nome(s) preenchido(s) de ${listaCNPJs.length} CNPJs consultados. Arquivo baixado.`;
+  btn.disabled = false;
+  btn.textContent = 'Processar Planilha';
+}
+</script>
+</body>
+</html>

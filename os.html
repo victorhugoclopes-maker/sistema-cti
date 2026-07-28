@@ -34,9 +34,8 @@
       </p>
       <input type="file" id="planilhaOSInput" accept=".xlsx,.xls,.csv">
       <div class="acoes">
-        <button id="btnLerPlanilhaOS" onclick="processarPlanilhaOS()">Ler Planilha</button>
+        <button onclick="processarPlanilhaOS()">Ler Planilha</button>
       </div>
-      <p id="progressoBuscaCNPJ" style="font-size:13px;color:#6b7280;margin-top:8px;"></p>
     </div>
 
     <div class="card" id="previewImportOSCard" style="display:none;">
@@ -78,38 +77,18 @@
     </div>
 
     <div class="card">
-      <h2>⚠️ Zona de Perigo</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
-        Remove TODAS as Ordens de Serviço cadastradas (e as peças/itens vinculados a elas). Não afeta clientes, equipamentos, estoque ou vendas. Essa ação não pode ser desfeita.
-      </p>
-      <button class="perigo" onclick="iniciarRemocaoTodasOS()">🗑️ Remover TODAS as Ordens de Serviço</button>
-    </div>
-
-    <div class="card">
       <h2 id="tituloForm">Nova Ordem de Serviço</h2>
       <input type="hidden" id="osId">
       <div class="form-grid">
-        <div><label>Nº da OS (sugerido automaticamente, pode editar)</label><input id="numeroOS"></div>
+        <div><label>Nº da OS</label><input id="numeroOS"></div>
         <div><label>Orçamento (igual ao Nº OS)</label><input id="orcamento"></div>
         <div>
           <label>Cliente</label>
-          <input type="text" id="clienteBusca" list="listaClientesDatalist" placeholder="Digite o nome do cliente..." oninput="selecionarClientePorTexto()" autocomplete="off">
-          <datalist id="listaClientesDatalist"></datalist>
-          <select id="clienteSelect" style="display:none;"><option value="">Selecione...</option></select>
+          <select id="clienteSelect" onchange="carregarEquipamentosDoCliente()"><option value="">Selecione...</option></select>
         </div>
         <div>
           <label>Equipamento</label>
-          <select id="equipamentoSelect" onchange="alternarNovoEquipamento()"><option value="">Selecione o cliente primeiro</option></select>
-          <button type="button" class="secundario" id="btnMostrarNovoEquip" onclick="alternarNovoEquipamento(true)" style="font-size:12px;padding:4px 10px;margin-top:4px;">+ Cadastrar novo equipamento</button>
-        </div>
-        <div id="blocoNovoEquipamento" style="display:none;grid-column:1 / -1;">
-          <div class="form-grid">
-            <div><label>Produto/Tipo</label><input id="novoEquipTipo" placeholder="Ex: Balança"></div>
-            <div><label>Marca</label><input id="novoEquipMarca"></div>
-            <div><label>Capacidade</label><input id="novoEquipCapacidade" placeholder="Ex: 15kg"></div>
-            <div><label>Nº de Série</label><input id="novoEquipSerie"></div>
-          </div>
-          <button type="button" class="secundario" onclick="alternarNovoEquipamento(false)" style="font-size:12px;padding:4px 10px;">Cancelar / usar equipamento já cadastrado</button>
+          <select id="equipamentoSelect"><option value="">Selecione o cliente primeiro</option></select>
         </div>
         <div>
           <label>Status</label>
@@ -165,30 +144,14 @@
         <button class="secundario" onclick="limparForm()">Limpar</button>
         <button class="secundario" id="btnImprimir" onclick="imprimirOSAtual()" style="display:none;">🖨️ Imprimir OS</button>
         <button class="secundario" id="btnOrcamento" onclick="gerarOrcamentoAtual()" style="display:none;">💰 Gerar Orçamento</button>
-        <button class="perigo" id="btnExcluirOS" onclick="excluirOSAtual()" style="display:none;">🗑️ Excluir esta OS</button>
       </div>
     </div>
 
     <div class="card">
       <h2>Ordens de Serviço</h2>
-      <input type="text" id="buscaOS" placeholder="🔍 Buscar por nº OS, cliente ou status..." oninput="filtrarOS()" style="margin-bottom:10px;">
-      <div class="form-grid" style="margin-bottom:10px;">
-        <div><label>Ano</label>
-          <select id="filtroAnoOS" onchange="filtrarOS()">
-            <option value="">Todos os anos</option>
-          </select>
-        </div>
-        <div><label>Ordenar por</label>
-          <select id="ordemOS" onchange="filtrarOS()">
-            <option value="numero_crescente">Nº OS crescente</option>
-            <option value="numero_decrescente">Nº OS decrescente</option>
-            <option value="data_crescente">Data: mais antiga primeiro</option>
-            <option value="data_decrescente">Data: mais recente primeiro</option>
-          </select>
-        </div>
-      </div>
+      <input type="text" id="buscaOS" placeholder="🔍 Buscar por nº OS, cliente ou status..." oninput="filtrarOS()" style="margin-bottom:14px;">
       <table>
-        <thead><tr><th>Nº OS</th><th>Cliente</th><th>Status</th><th>Data</th><th></th></tr></thead>
+        <thead><tr><th>Nº OS</th><th>Cliente</th><th>Status</th><th>Data</th></tr></thead>
         <tbody id="tabelaOS"></tbody>
       </table>
     </div>
@@ -276,7 +239,6 @@ function preencherRapido(tipo) {
 
 let osParaImportar = [];
 let clientesMapaNomes = {}; // nome em minúsculo -> id
-let clientesMapaCNPJ = {}; // cnpj (só dígitos) -> id
 let equipamentosMapaSerie = {}; // "clienteId|numeroSerie" -> id
 
 const MAPA_COLUNAS_OS = {
@@ -316,14 +278,6 @@ function normalizarStatus(valor) {
   return 'aberta';
 }
 
-// Confere se uma data realmente existe no calendário (rejeita, por exemplo, 29/02/1900 — bug do Excel que acha que 1900 foi ano bissexto, mas não foi)
-function dataEhValida(ano, mes, dia) {
-  if (ano < 1901 || ano > 2100) return false;
-  if (mes < 1 || mes > 12) return false;
-  const d = new Date(ano, mes - 1, dia);
-  return d.getFullYear() === ano && (d.getMonth() + 1) === mes && d.getDate() === dia;
-}
-
 function converterDataPlanilha(valor) {
   if (!valor) return null;
   if (typeof valor === 'string' && (valor.includes('/') || valor.includes('.'))) {
@@ -333,146 +287,38 @@ function converterDataPlanilha(valor) {
       let [dia, mes, ano] = partes;
       if (ano.length === 2) ano = '20' + ano;
       if (dia.length <= 2 && mes.length <= 2 && ano.length === 4) {
-        if (!dataEhValida(parseInt(ano), parseInt(mes), parseInt(dia))) return null;
         return `${ano}-${mes.padStart(2,'0')}-${dia.padStart(2,'0')}`;
       }
     }
   }
   if (typeof valor === 'number') {
     const data = XLSX.SSF.parse_date_code(valor);
-    if (data && dataEhValida(data.y, data.m, data.d)) {
-      return `${data.y}-${String(data.m).padStart(2,'0')}-${String(data.d).padStart(2,'0')}`;
-    }
-    return null;
+    if (data) return `${data.y}-${String(data.m).padStart(2,'0')}-${String(data.d).padStart(2,'0')}`;
   }
   return null;
-}
-
-// Encontra a linha de cabeçalho de verdade, mesmo que a planilha tenha uma linha de título antes
-// (compara cada uma das primeiras linhas com os nomes de coluna conhecidos e usa a que mais bater)
-function localizarCabecalhoEDados(workbook, sinonimosConhecidos) {
-  const aba = workbook.Sheets[workbook.SheetNames[0]];
-  const todasLinhas = XLSX.utils.sheet_to_json(aba, { header: 1, defval: '' });
-
-  let melhorLinha = 0, melhorPontuacao = -1;
-  for (let i = 0; i < Math.min(10, todasLinhas.length); i++) {
-    let pontuacao = 0;
-    (todasLinhas[i] || []).forEach(cel => {
-      const c = (cel || '').toString().trim().toLowerCase();
-      if (sinonimosConhecidos.has(c)) pontuacao++;
-    });
-    if (pontuacao > melhorPontuacao) { melhorPontuacao = pontuacao; melhorLinha = i; }
-  }
-
-  const cabecalhos = (todasLinhas[melhorLinha] || []).map(c => (c || '').toString().trim());
-  const linhas = todasLinhas.slice(melhorLinha + 1)
-    .map(linhaArr => {
-      const obj = {};
-      cabecalhos.forEach((cab, idx) => { if (cab) obj[cab] = linhaArr[idx] !== undefined ? linhaArr[idx] : ''; });
-      return obj;
-    })
-    .filter(obj => Object.values(obj).some(v => v !== ''));
-
-  return { cabecalhos, linhas };
-}
-
-// Busca o nome real da empresa a partir do CNPJ, usando a base pública da Receita (BrasilAPI, gratuita)
-async function buscarNomeEmpresaPorCNPJ(cnpj) {
-  try {
-    const resp = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`);
-    if (!resp.ok) return null;
-    const dados = await resp.json();
-    return dados.nome_fantasia || dados.razao_social || null;
-  } catch (err) {
-    return null;
-  }
-}
-
-// Pra cada cliente novo sem nome (só tinha CNPJ), tenta descobrir o nome de verdade
-let processoEmAndamento = false;
-window.addEventListener('beforeunload', (e) => {
-  if (processoEmAndamento) { e.preventDefault(); e.returnValue = ''; }
-});
-function bloquearMenuDuranteProcesso(bloquear) {
-  document.querySelectorAll('.topbar nav a').forEach(link => {
-    if (bloquear) {
-      link.dataset.hrefOriginal = link.getAttribute('href');
-      link.removeAttribute('href');
-      link.style.opacity = '0.4';
-      link.style.pointerEvents = 'none';
-      link.title = 'Aguarde o processo terminar antes de sair da página';
-    } else {
-      if (link.dataset.hrefOriginal) link.setAttribute('href', link.dataset.hrefOriginal);
-      link.style.opacity = '';
-      link.style.pointerEvents = '';
-      link.title = '';
-    }
-  });
-}
-
-async function enriquecerClientesSemNome(clientesNovosMapa) {
-  const chavesSemNome = Object.keys(clientesNovosMapa).filter(chave =>
-    clientesNovosMapa[chave].nome.startsWith('CNPJ ') && /^\d{14}$/.test(chave)
-  );
-  if (chavesSemNome.length === 0) return;
-
-  processoEmAndamento = true;
-  bloquearMenuDuranteProcesso(true);
-  const statusEl = document.getElementById('progressoBuscaCNPJ');
-  try {
-    for (let i = 0; i < chavesSemNome.length; i++) {
-      const chave = chavesSemNome[i];
-      if (statusEl) statusEl.innerHTML = `⚠️ <b>Não saia nem feche essa página até terminar.</b><br>Buscando nome de empresas pelo CNPJ... (${i + 1}/${chavesSemNome.length})`;
-      const nomeReal = await buscarNomeEmpresaPorCNPJ(chave);
-      if (nomeReal) {
-        clientesNovosMapa[chave].nome = nomeReal;
-        clientesNovosMapa[chave].empresa = `${nomeReal} — ${chave}`;
-      } else {
-        // não achou na Receita — usa o nome da pessoa de contato como alternativa (melhor que mostrar só o CNPJ)
-        const match = (clientesNovosMapa[chave].observacoes || '').match(/Contato: ([^|]+)/);
-        if (match) clientesNovosMapa[chave].nome = match[1].trim();
-      }
-      // pausa entre chamadas pra respeitar o limite da API gratuita
-      await new Promise(r => setTimeout(r, 400));
-    }
-  } finally {
-    processoEmAndamento = false;
-    bloquearMenuDuranteProcesso(false);
-  }
-  if (statusEl) statusEl.textContent = '';
 }
 
 async function processarPlanilhaOS() {
   const input = document.getElementById('planilhaOSInput');
   if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
 
-  const todosClientes = await buscarTodasLinhas('clientes', 'id, nome, empresa');
+  const { data: todosClientes } = await supabaseClient.from('clientes').select('id, nome');
   clientesMapaNomes = {};
-  clientesMapaCNPJ = {};
-  (todosClientes || []).forEach(c => {
-    clientesMapaNomes[c.nome.trim().toLowerCase()] = c.id;
-    const digitos = (c.empresa || '').match(/\d[\d.\-\/]{12,}\d/g);
-    if (digitos) {
-      digitos.forEach(d => {
-        const limpo = d.replace(/\D/g, '');
-        if (limpo.length === 14) clientesMapaCNPJ[limpo] = c.id;
-      });
-    }
-  });
+  (todosClientes || []).forEach(c => { clientesMapaNomes[c.nome.trim().toLowerCase()] = c.id; });
 
-  const todosEquipamentos = await buscarTodasLinhas('equipamentos', 'id, cliente_id, numero_serie');
+  const { data: todosEquipamentos } = await supabaseClient.from('equipamentos').select('id, cliente_id, numero_serie');
   equipamentosMapaSerie = {};
   (todosEquipamentos || []).forEach(e => {
     if (e.numero_serie) equipamentosMapaSerie[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id;
   });
 
   const reader = new FileReader();
-  reader.onload = async (e) => {
+  reader.onload = (e) => {
     try {
       const workbook = XLSX.read(e.target.result, { type: 'array' });
-      const sinonimosOS = new Set(Object.values(MAPA_COLUNAS_OS).flat());
-      const { linhas } = localizarCabecalhoEDados(workbook, sinonimosOS);
-      if (linhas.length === 0) throw new Error('Planilha vazia ou não consegui encontrar a linha de cabeçalho.');
+      const primeiraAba = workbook.Sheets[workbook.SheetNames[0]];
+      const linhas = XLSX.utils.sheet_to_json(primeiraAba, { defval: '' });
+      if (linhas.length === 0) throw new Error('Planilha vazia');
 
       const cabecalhos = Object.keys(linhas[0]);
       const mapa = {};
@@ -484,53 +330,42 @@ async function processarPlanilhaOS() {
       if (!mapa.numeroOS) throw new Error('Não encontrei uma coluna de "Nº OS". Verifique o título das colunas.');
 
       let semClienteVinculado = 0;
-      let clientesNovos = 0;
       let equipamentosNovos = 0;
-      const clientesNovosMapa = {}; // chave (cnpj ou nome) -> dados do cliente a criar
-
       osParaImportar = linhas.map(linha => {
         const numeroOS = (linha[mapa.numeroOS] || '').toString().trim();
         const nomeCliente = mapa.cliente ? (linha[mapa.cliente] || '').toString().trim() : '';
-        const cnpjCliente = mapa.cnpjCliente ? (linha[mapa.cnpjCliente] || '').toString().replace(/\D/g, '') : '';
-        const contato = mapa.contato ? (linha[mapa.contato] || '').toString().trim() : '';
-        const celular = mapa.celular ? (linha[mapa.celular] || '').toString().trim() : '';
-        const email = mapa.email ? (linha[mapa.email] || '').toString().trim() : '';
-
-        let clienteId = clientesMapaNomes[nomeCliente.trim().toLowerCase()] || null;
-        if (!clienteId && cnpjCliente.length === 14) clienteId = clientesMapaCNPJ[cnpjCliente] || null;
-
-        let clienteChaveNovo = null;
-        if (!clienteId && (nomeCliente || cnpjCliente)) {
-          semClienteVinculado++;
-          clienteChaveNovo = cnpjCliente || nomeCliente.toLowerCase();
-          if (!clientesNovosMapa[clienteChaveNovo]) {
-            const extras = ['[AUTO-OS]'];
-            if (contato) extras.push(`Contato: ${contato}`);
-            if (email) extras.push(`E-mail: ${email}`);
-            if (cnpjCliente) extras.push(`CNPJ: ${cnpjCliente}`);
-            clientesNovosMapa[clienteChaveNovo] = {
-              nome: nomeCliente || `CNPJ ${cnpjCliente}`,
-              empresa: cnpjCliente ? (nomeCliente ? `${nomeCliente} — ${cnpjCliente}` : cnpjCliente) : nomeCliente,
-              telefone: celular,
-              observacoes: extras.join(' | '),
-            };
-            clientesNovos++;
-          }
-        }
+        const clienteId = clientesMapaNomes[nomeCliente.trim().toLowerCase()] || null;
+        if (nomeCliente && !clienteId) semClienteVinculado++;
 
         const numeroSerie = mapa.numeroSerie ? (linha[mapa.numeroSerie] || '').toString().trim() : '';
+        let equipamentoId = null;
+        let equipamentoNovo = null;
+        if (clienteId && numeroSerie) {
+          const chave = `${clienteId}|${numeroSerie.toLowerCase()}`;
+          if (equipamentosMapaSerie[chave]) {
+            equipamentoId = equipamentosMapaSerie[chave];
+          } else {
+            equipamentoNovo = {
+              cliente_id: clienteId,
+              tipo: mapa.produto ? (linha[mapa.produto] || '').toString().trim() : '',
+              marca: mapa.marca ? (linha[mapa.marca] || '').toString().trim() : '',
+              capacidade: mapa.capacidade ? (linha[mapa.capacidade] || '').toString().trim() : '',
+              numero_serie: numeroSerie,
+            };
+            equipamentosMapaSerie[chave] = 'PENDENTE'; // marca como já vai ser criado, evita duplicar na mesma importação
+            equipamentosNovos++;
+          }
+        }
 
         return {
           numero_os: numeroOS,
           orcamento: mapa.orcamento ? (linha[mapa.orcamento] || '').toString().trim() : numeroOS,
           cliente_id: clienteId,
-          cliente_chave_novo: clienteChaveNovo, // resolvido em cliente_id real na hora de confirmar
-          cliente_nome_texto: null, // não é mais necessário — agora sempre cria um cliente de verdade
+          cliente_nome_texto: clienteId ? null : nomeCliente,
           cliente_nome_planilha: nomeCliente,
-          numero_serie: numeroSerie,
-          equip_tipo: mapa.produto ? (linha[mapa.produto] || '').toString().trim() : '',
-          equip_marca: mapa.marca ? (linha[mapa.marca] || '').toString().trim() : '',
-          equip_capacidade: mapa.capacidade ? (linha[mapa.capacidade] || '').toString().trim() : '',
+          equipamento_id: equipamentoId,
+          equipamento_novo: equipamentoNovo,
+          equipamento_chave: (clienteId && numeroSerie) ? `${clienteId}|${numeroSerie.toLowerCase()}` : null,
           status: mapa.status ? normalizarStatus(linha[mapa.status]) : 'concluida',
           valor: mapa.valor ? parseFloat(linha[mapa.valor]) || 0 : 0,
           data_abertura: mapa.dataAbertura ? converterDataPlanilha(linha[mapa.dataAbertura]) : null,
@@ -542,10 +377,7 @@ async function processarPlanilhaOS() {
         };
       }).filter(os => os.numero_os);
 
-      await enriquecerClientesSemNome(clientesNovosMapa);
-
-      osParaImportar._clientesNovosMapa = clientesNovosMapa; // guarda junto pra usar na confirmação
-      exibirPreviewImportOS(semClienteVinculado, clientesNovos);
+      exibirPreviewImportOS(semClienteVinculado, equipamentosNovos);
     } catch (err) {
       alert('Erro ao ler a planilha: ' + err.message);
     }
@@ -553,24 +385,20 @@ async function processarPlanilhaOS() {
   reader.readAsArrayBuffer(input.files[0]);
 }
 
-function exibirPreviewImportOS(semClienteVinculado, clientesNovos) {
+function exibirPreviewImportOS(semClienteVinculado, equipamentosNovos) {
   document.getElementById('previewImportOSCard').style.display = 'block';
   let resumo = `${osParaImportar.length} OS encontrada(s).`;
-  if (clientesNovos > 0) resumo += ` 🆕 ${clientesNovos} cliente(s) novo(s) serão criados automaticamente (nome, CNPJ, telefone, contato).`;
+  if (equipamentosNovos > 0) resumo += ` 🆕 ${equipamentosNovos} equipamento(s) novo(s) serão criados automaticamente.`;
   if (semClienteVinculado > 0) {
-    resumo += ` (${semClienteVinculado} OS ao todo vão usar esses clientes novos.)`;
+    resumo += ` ⚠️ ${semClienteVinculado} não têm cliente correspondente cadastrado (serão importadas sem cliente vinculado — você pode ajustar manualmente depois).`;
   }
   document.getElementById('resumoImportOS').textContent = resumo;
 
-  const mapaClientesNovos = osParaImportar._clientesNovosMapa || {};
   const tbody = document.getElementById('tabelaPreviewImportOS');
   tbody.innerHTML = '';
   osParaImportar.slice(0, 500).forEach(os => {
     const tr = document.createElement('tr');
-    const nomeExibir = os.cliente_chave_novo
-      ? (mapaClientesNovos[os.cliente_chave_novo]?.nome || os.cliente_nome_planilha || '-') + ' 🆕'
-      : (os.cliente_nome_planilha || '-');
-    tr.innerHTML = `<td>${os.numero_os}</td><td>${nomeExibir}</td><td>${os.status}</td><td>R$ ${os.valor.toFixed(2)}</td>`;
+    tr.innerHTML = `<td>${os.numero_os}</td><td>${os.cliente_nome_planilha || '-'}${!os.cliente_id && os.cliente_nome_planilha ? ' ⚠️' : ''}</td><td>${os.status}</td><td>R$ ${os.valor.toFixed(2)}</td>`;
     tbody.appendChild(tr);
   });
   if (osParaImportar.length > 500) {
@@ -586,99 +414,46 @@ async function confirmarImportOS(event) {
   btn.textContent = 'Importando...';
 
   try {
-    const TAMANHO_LOTE = 500;
-    const clientesNovosMapa = osParaImportar._clientesNovosMapa || {};
-
-    // 1. Cria os clientes novos primeiro (deduplicados por CNPJ ou nome)
-    const chavesClientes = Object.keys(clientesNovosMapa);
-    const mapaChaveParaClienteId = {};
-    if (chavesClientes.length > 0) {
-      const clientesParaCriar = chavesClientes.map(chave => clientesNovosMapa[chave]);
-      for (let i = 0; i < clientesParaCriar.length; i += TAMANHO_LOTE) {
-        const lote = clientesParaCriar.slice(i, i + TAMANHO_LOTE);
-        const loteChaves = chavesClientes.slice(i, i + TAMANHO_LOTE);
-        const { data: criados, error: erroCliente } = await supabaseClient
-          .from('clientes').insert(lote).select('id');
-        if (erroCliente) throw erroCliente;
-        criados.forEach((c, idx) => { mapaChaveParaClienteId[loteChaves[idx]] = c.id; });
-      }
-    }
-
-    // 2. Resolve o cliente_id de cada OS (já existia OU acabou de ser criado)
-    osParaImportar.forEach(os => {
-      if (!os.cliente_id && os.cliente_chave_novo) {
-        os.cliente_id = mapaChaveParaClienteId[os.cliente_chave_novo] || null;
-      }
-    });
-
-    // 3. Cria os equipamentos novos (deduplicados pela chave cliente+série), agora que todo cliente_id existe
+    // 1. Cria os equipamentos novos primeiro (deduplicados pela chave cliente+série)
     const equipamentosParaCriar = [];
-    const chavesEquipJaAdicionadas = new Set();
+    const chavesJaAdicionadas = new Set();
     osParaImportar.forEach(os => {
-      if (os.cliente_id && os.numero_serie) {
-        const chave = `${os.cliente_id}|${os.numero_serie.toLowerCase()}`;
-        if (!equipamentosMapaSerie[chave] && !chavesEquipJaAdicionadas.has(chave)) {
-          equipamentosParaCriar.push({
-            chave,
-            dados: { cliente_id: os.cliente_id, tipo: os.equip_tipo, marca: os.equip_marca, capacidade: os.equip_capacidade, numero_serie: os.numero_serie }
-          });
-          chavesEquipJaAdicionadas.add(chave);
-        }
+      if (os.equipamento_novo && os.equipamento_chave && !chavesJaAdicionadas.has(os.equipamento_chave)) {
+        equipamentosParaCriar.push({ chave: os.equipamento_chave, dados: os.equipamento_novo });
+        chavesJaAdicionadas.add(os.equipamento_chave);
       }
     });
 
-    const mapaChaveEquipParaId = {};
-    for (let i = 0; i < equipamentosParaCriar.length; i += TAMANHO_LOTE) {
-      const lote = equipamentosParaCriar.slice(i, i + TAMANHO_LOTE);
+    const mapaChaveParaId = {};
+    if (equipamentosParaCriar.length > 0) {
       const { data: criados, error: erroEquip } = await supabaseClient
-        .from('equipamentos').insert(lote.map(e => e.dados)).select('id, cliente_id, numero_serie');
+        .from('equipamentos')
+        .insert(equipamentosParaCriar.map(e => e.dados))
+        .select('id, cliente_id, numero_serie');
       if (erroEquip) throw erroEquip;
-      criados.forEach(e => { mapaChaveEquipParaId[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id; });
+      criados.forEach(e => {
+        mapaChaveParaId[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id;
+      });
     }
 
-    // 4. Busca OS já existentes com esses números (pra atualizar em vez de duplicar/travar)
-    const numerosOS = osParaImportar.map(os => os.numero_os);
-    const mapaOSExistentes = {};
-    for (let i = 0; i < numerosOS.length; i += TAMANHO_LOTE) {
-      const lote = numerosOS.slice(i, i + TAMANHO_LOTE);
-      const { data: existentes } = await supabaseClient
-        .from('ordens_servico').select('numero_os, cliente_id, equipamento_id, orcamento, status, valor, data_abertura, data_conclusao, descricao_defeito, causa, servico_realizado, tecnico')
-        .in('numero_os', lote);
-      (existentes || []).forEach(e => { mapaOSExistentes[e.numero_os] = e; });
-    }
-    const qtdAtualizadas = Object.keys(mapaOSExistentes).length;
-    const qtdNovas = osParaImportar.length - qtdAtualizadas;
-
-    // 5. Monta os registros finais de OS — preenche o que tiver de novo, mantém o que já existia se a planilha não trouxer nada melhor
+    // 2. Monta os registros finais de OS, já com equipamento_id resolvido
     const registros = osParaImportar.map(os => {
-      const chaveEquip = (os.cliente_id && os.numero_serie) ? `${os.cliente_id}|${os.numero_serie.toLowerCase()}` : null;
-      const equipamentoId = chaveEquip ? (equipamentosMapaSerie[chaveEquip] || mapaChaveEquipParaId[chaveEquip] || null) : null;
-      const existente = mapaOSExistentes[os.numero_os];
-      return {
-        numero_os: os.numero_os,
-        orcamento: os.orcamento || existente?.orcamento || os.numero_os,
-        cliente_id: os.cliente_id || existente?.cliente_id || null,
-        cliente_nome_texto: os.cliente_id ? null : (os.cliente_nome_texto || null),
-        equipamento_id: equipamentoId || existente?.equipamento_id || null,
-        status: existente?.status || os.status,
-        valor: os.valor || existente?.valor || 0,
-        data_abertura: os.data_abertura || existente?.data_abertura || null,
-        data_conclusao: os.data_conclusao || existente?.data_conclusao || null,
-        descricao_defeito: os.descricao_defeito || existente?.descricao_defeito || '',
-        causa: os.causa || existente?.causa || '',
-        servico_realizado: os.servico_realizado || existente?.servico_realizado || '',
-        tecnico: os.tecnico || existente?.tecnico || '',
-      };
+      const { cliente_nome_planilha, equipamento_novo, equipamento_chave, ...resto } = os;
+      if (!resto.equipamento_id && equipamento_chave && mapaChaveParaId[equipamento_chave]) {
+        resto.equipamento_id = mapaChaveParaId[equipamento_chave];
+      }
+      return resto;
     });
 
-    // 6. Upsert em lotes — atualiza se o número de OS já existe, cria se não existe
+    // 3. Insere em lotes de 500 (evita payload gigante numa importação de milhares de linhas)
+    const TAMANHO_LOTE = 500;
     for (let i = 0; i < registros.length; i += TAMANHO_LOTE) {
       const lote = registros.slice(i, i + TAMANHO_LOTE);
-      const { error } = await supabaseClient.from('ordens_servico').upsert(lote, { onConflict: 'numero_os' });
+      const { error } = await supabaseClient.from('ordens_servico').insert(lote);
       if (error) throw error;
     }
 
-    alert(`${qtdNovas} OS nova(s) criada(s), ${qtdAtualizadas} OS existente(s) atualizada(s) com dados melhores. ${chavesClientes.length} cliente(s) novo(s) e ${equipamentosParaCriar.length} equipamento(s) novo(s) criados automaticamente.`);
+    alert(`${registros.length} OS importada(s) com sucesso! ${equipamentosParaCriar.length} equipamento(s) novo(s) criado(s).`);
     document.getElementById('previewImportOSCard').style.display = 'none';
     document.getElementById('planilhaOSInput').value = '';
     osParaImportar = [];
@@ -734,7 +509,7 @@ async function processarPlanilhaOrcamento() {
   const input = document.getElementById('planilhaOrcamentoInput');
   if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
 
-  const todosClientes = await buscarTodasLinhas('clientes', 'id, nome, empresa');
+  const { data: todosClientes } = await supabaseClient.from('clientes').select('id, nome, empresa');
   const mapaNomes = {};
   const mapaCNPJ = {};
   (todosClientes || []).forEach(c => {
@@ -748,11 +523,11 @@ async function processarPlanilhaOrcamento() {
     }
   });
 
-  const todasOS = await buscarTodasLinhas('ordens_servico', 'id, numero_os, cliente_id, equipamento_id, status');
+  const { data: todasOS } = await supabaseClient.from('ordens_servico').select('id, numero_os, cliente_id, equipamento_id');
   const mapaOSPorNumero = {};
   (todasOS || []).forEach(os => { mapaOSPorNumero[os.numero_os.trim()] = os; });
 
-  const todosEquipamentos = await buscarTodasLinhas('equipamentos', 'id, cliente_id, numero_serie');
+  const { data: todosEquipamentos } = await supabaseClient.from('equipamentos').select('id, cliente_id, numero_serie');
   const mapaEquipSerie = {};
   (todosEquipamentos || []).forEach(e => {
     if (e.numero_serie) mapaEquipSerie[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id;
@@ -762,9 +537,9 @@ async function processarPlanilhaOrcamento() {
   reader.onload = (e) => {
     try {
       const workbook = XLSX.read(e.target.result, { type: 'array' });
-      const sinonimosOrcamento = new Set(Object.values(MAPA_COLUNAS_ORCAMENTO).flat());
-      const { linhas } = localizarCabecalhoEDados(workbook, sinonimosOrcamento);
-      if (linhas.length === 0) throw new Error('Planilha vazia ou não consegui encontrar a linha de cabeçalho.');
+      const primeiraAba = workbook.Sheets[workbook.SheetNames[0]];
+      const linhas = XLSX.utils.sheet_to_json(primeiraAba, { defval: '' });
+      if (linhas.length === 0) throw new Error('Planilha vazia');
 
       const cabecalhos = Object.keys(linhas[0]);
       const mapa = {};
@@ -807,10 +582,9 @@ async function processarPlanilhaOrcamento() {
         let equipamentoChave = null;
         if (!equipamentoId && clienteId && numeroSerie) {
           equipamentoChave = `${clienteId}|${numeroSerie.toLowerCase()}`;
-          if (mapaEquipSerie[equipamentoChave] && mapaEquipSerie[equipamentoChave] !== 'PENDENTE') {
+          if (mapaEquipSerie[equipamentoChave]) {
             equipamentoId = mapaEquipSerie[equipamentoChave];
-          } else if (!mapaEquipSerie[equipamentoChave]) {
-            // ainda não foi visto nessa importação — marca como pendente e enfileira criação (só a primeira vez)
+          } else {
             equipamentoNovo = {
               cliente_id: clienteId,
               tipo: mapa.produto ? (linha[mapa.produto] || '').toString().trim() : '',
@@ -820,8 +594,6 @@ async function processarPlanilhaOrcamento() {
             };
             mapaEquipSerie[equipamentoChave] = 'PENDENTE';
           }
-          // se já está 'PENDENTE' (outra linha dessa mesma importação já enfileirou a criação),
-          // não faz nada aqui — o equipamento_id fica null por enquanto e é resolvido depois via equipamentoChave
         }
 
         return {
@@ -834,7 +606,7 @@ async function processarPlanilhaOrcamento() {
           equipamento_chave: equipamentoChave,
           ja_existe: !!osExistente,
           os_id_existente: osExistente?.id || null,
-          status: osExistente?.status || 'concluida',
+          status: 'concluida',
           valor: mapa.total ? parseFloat(linha[mapa.total]) || 0 : 0,
           data_abertura: mapa.data ? converterDataPlanilha(linha[mapa.data]) : null,
           descricao_defeito: mapa.defeito ? (linha[mapa.defeito] || '').toString().trim() : '',
@@ -904,10 +676,10 @@ async function confirmarImportOrcamento(event) {
       const registro = {
         numero_os: o.numero_os,
         orcamento: o.orcamento,
-        cliente_id: o.cliente_id || existente?.cliente_id || null,
-        cliente_nome_texto: (o.cliente_id || existente?.cliente_id) ? null : (o.cliente_nome_texto || existente?.cliente_nome_texto || null),
-        equipamento_id: equipId || existente?.equipamento_id || null,
-        status: o.status || existente?.status || 'concluida',
+        cliente_id: o.cliente_id,
+        cliente_nome_texto: o.cliente_nome_texto,
+        equipamento_id: equipId,
+        status: o.status,
         valor: o.valor || existente?.valor || 0,
         data_abertura: o.data_abertura || existente?.data_abertura || null,
         descricao_defeito: o.descricao_defeito || existente?.descricao_defeito || '',
@@ -961,65 +733,13 @@ async function confirmarImportOrcamento(event) {
 
 let clientesCache = [];
 let equipamentosCache = [];
-let clientesTextoParaId = {};
 
 async function carregarClientesSelect() {
-  clientesCache = await buscarTodasLinhas('clientes', 'id, nome, empresa', q => q.order('nome'));
-
-  // monta texto de exibição único por cliente (se dois tiverem o mesmo nome, diferencia pela empresa)
-  const contagemNomes = {};
-  clientesCache.forEach(c => { contagemNomes[c.nome] = (contagemNomes[c.nome] || 0) + 1; });
-
-  clientesTextoParaId = {};
-  const opcoes = clientesCache.map(c => {
-    let texto = c.nome;
-    if (contagemNomes[c.nome] > 1 && c.empresa) texto = `${c.nome} (${c.empresa})`;
-    clientesTextoParaId[texto] = c.id;
-    return texto;
-  });
-
-  document.getElementById('listaClientesDatalist').innerHTML = opcoes.map(t => `<option value="${t.replace(/"/g, '&quot;')}">`).join('');
-
+  const { data } = await supabaseClient.from('clientes').select('id, nome').order('nome');
+  clientesCache = data || [];
   const select = document.getElementById('clienteSelect');
   select.innerHTML = '<option value="">Selecione...</option>' +
     clientesCache.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
-}
-
-function selecionarClientePorTexto() {
-  const texto = document.getElementById('clienteBusca').value;
-  const id = clientesTextoParaId[texto];
-  if (id) {
-    document.getElementById('clienteSelect').value = id;
-    carregarEquipamentosDoCliente();
-  } else {
-    document.getElementById('clienteSelect').value = '';
-    document.getElementById('equipamentoSelect').innerHTML = '<option value="">Selecione o cliente primeiro</option>';
-  }
-}
-
-// preenche o campo de busca a partir de um cliente_id (usado ao abrir uma OS existente)
-function preencherBuscaClientePorId(clienteId) {
-  const cliente = clientesCache.find(c => c.id === clienteId);
-  const busca = document.getElementById('clienteBusca');
-  if (!cliente) { busca.value = ''; return; }
-  const textoEncontrado = Object.keys(clientesTextoParaId).find(t => clientesTextoParaId[t] === clienteId);
-  busca.value = textoEncontrado || cliente.nome;
-}
-
-function alternarNovoEquipamento(mostrar) {
-  // se chamado pelo onchange do select, só esconde o bloco novo quando um equipamento existente é escolhido
-  if (mostrar === undefined) {
-    if (document.getElementById('equipamentoSelect').value) {
-      document.getElementById('blocoNovoEquipamento').style.display = 'none';
-    }
-    return;
-  }
-  document.getElementById('blocoNovoEquipamento').style.display = mostrar ? 'block' : 'none';
-  if (mostrar) {
-    document.getElementById('equipamentoSelect').value = '';
-  } else {
-    ['novoEquipTipo','novoEquipMarca','novoEquipCapacidade','novoEquipSerie'].forEach(id => document.getElementById(id).value = '');
-  }
 }
 
 async function carregarEquipamentosDoCliente() {
@@ -1121,62 +841,15 @@ async function excluirFrase(id) {
   renderizarListaFrases();
 }
 
-async function iniciarRemocaoTodasOS() {
-  const { count } = await supabaseClient.from('ordens_servico').select('*', { count: 'exact', head: true });
-  if (!count) { alert('Não há OS cadastradas.'); return; }
-
-  const primeiraConfirmacao = confirm(
-    `Isso vai apagar TODAS as ${count} Ordens de Serviço cadastradas (e as peças/itens vinculados a elas). Essa ação NÃO pode ser desfeita. Tem certeza que quer continuar?`
-  );
-  if (!primeiraConfirmacao) return;
-
-  const textoDigitado = prompt('Pra confirmar de vez, digite REMOVER (em maiúsculas) e clique OK:');
-  if (textoDigitado !== 'REMOVER') {
-    alert('Cancelado. Nenhuma OS foi removida.');
-    return;
-  }
-
-  const { error } = await supabaseClient.from('ordens_servico').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-  if (error) {
-    alert('Erro ao remover: ' + error.message);
-    return;
-  }
-  alert('Todas as Ordens de Serviço foram removidas.');
-  carregarOS();
-}
-
-// O Supabase só devolve até 1000 linhas por consulta — essa função busca em blocos de 1000 até pegar tudo
-async function buscarTodasLinhas(tabela, selectStr, montarQuery) {
-  let todas = [];
-  let pagina = 0;
-  const TAMANHO_PAGINA = 1000;
-  while (true) {
-    let query = supabaseClient.from(tabela).select(selectStr).range(pagina * TAMANHO_PAGINA, pagina * TAMANHO_PAGINA + TAMANHO_PAGINA - 1);
-    if (montarQuery) query = montarQuery(query);
-    const { data, error } = await query;
-    if (error) throw error;
-    if (!data || data.length === 0) break;
-    todas = todas.concat(data);
-    if (data.length < TAMANHO_PAGINA) break;
-    pagina++;
-  }
-  return todas;
-}
-
 let todasOSCache = [];
 
 async function carregarOS() {
-  todasOSCache = await buscarTodasLinhas('ordens_servico', '*, clientes(nome)', q => q.order('criado_em', { ascending: false }));
-  popularFiltroAnoOS();
-  filtrarOS();
-}
-
-function popularFiltroAnoOS() {
-  const anos = [...new Set(todasOSCache.map(os => os.data_abertura ? os.data_abertura.slice(0, 4) : null).filter(Boolean))].sort((a, b) => b - a);
-  const select = document.getElementById('filtroAnoOS');
-  const valorAtual = select.value;
-  select.innerHTML = '<option value="">Todos os anos</option>' + anos.map(a => `<option value="${a}">${a}</option>`).join('');
-  select.value = valorAtual;
+  const { data } = await supabaseClient
+    .from('ordens_servico')
+    .select('*, clientes(nome)')
+    .order('criado_em', { ascending: false });
+  todasOSCache = data || [];
+  renderizarTabelaOS(todasOSCache);
 }
 
 function renderizarTabelaOS(lista) {
@@ -1187,58 +860,24 @@ function renderizarTabelaOS(lista) {
     const nomeCliente = os.clientes?.nome || (os.cliente_nome_texto ? `${os.cliente_nome_texto} ⚠️` : '-');
     tr.innerHTML = `<td>${os.numero_os}</td><td>${nomeCliente}</td>
       <td><span class="badge ${os.status}">${os.status.replace('_',' ')}</span></td>
-      <td>${formatarData(os.data_abertura)}</td>
-      <td><button class="perigo" style="padding:4px 10px;font-size:12px;" onclick="event.stopPropagation(); excluirOSDaLista('${os.id}', '${os.numero_os}')">🗑️</button></td>`;
+      <td>${formatarData(os.data_abertura)}</td>`;
     tr.onclick = () => abrirOS(os);
     tbody.appendChild(tr);
   });
   if (lista.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="vazio">Nenhuma OS encontrada</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" class="vazio">Nenhuma OS encontrada</td></tr>';
   }
-}
-
-async function excluirOSDaLista(id, numeroOS) {
-  const confirmar = confirm(`Tem certeza que quer excluir a OS ${numeroOS}? Isso também remove as peças/itens vinculados a ela. Essa ação não pode ser desfeita.`);
-  if (!confirmar) return;
-
-  const { error } = await supabaseClient.from('ordens_servico').delete().eq('id', id);
-  if (error) {
-    alert('Erro ao excluir: ' + error.message);
-    return;
-  }
-  carregarOS();
 }
 
 function filtrarOS() {
   const termo = document.getElementById('buscaOS').value.trim().toLowerCase();
-  const ano = document.getElementById('filtroAnoOS').value;
-  const ordem = document.getElementById('ordemOS').value;
-
-  let filtradas = todasOSCache.filter(os =>
-    (!termo ||
-      (os.numero_os || '').toLowerCase().includes(termo) ||
-      (os.clientes?.nome || '').toLowerCase().includes(termo) ||
-      (os.cliente_nome_texto || '').toLowerCase().includes(termo) ||
-      (os.status || '').toLowerCase().includes(termo)
-    ) && (!ano || (os.data_abertura && os.data_abertura.startsWith(ano)))
+  if (!termo) { renderizarTabelaOS(todasOSCache); return; }
+  const filtradas = todasOSCache.filter(os =>
+    (os.numero_os || '').toLowerCase().includes(termo) ||
+    (os.clientes?.nome || '').toLowerCase().includes(termo) ||
+    (os.cliente_nome_texto || '').toLowerCase().includes(termo) ||
+    (os.status || '').toLowerCase().includes(termo)
   );
-
-  filtradas = filtradas.slice().sort((a, b) => {
-    if (ordem === 'numero_crescente' || ordem === 'numero_decrescente') {
-      const numA = parseInt(a.numero_os, 10);
-      const numB = parseInt(b.numero_os, 10);
-      let resultado;
-      if (!isNaN(numA) && !isNaN(numB)) resultado = numA - numB;
-      else if (!isNaN(numA)) resultado = -1;
-      else if (!isNaN(numB)) resultado = 1;
-      else resultado = String(a.numero_os).localeCompare(String(b.numero_os));
-      return ordem === 'numero_crescente' ? resultado : -resultado;
-    }
-    const dataA = a.data_abertura || '0000-00-00';
-    const dataB = b.data_abertura || '0000-00-00';
-    return ordem === 'data_crescente' ? dataA.localeCompare(dataB) : dataB.localeCompare(dataA);
-  });
-
   renderizarTabelaOS(filtradas);
 }
 
@@ -1252,10 +891,8 @@ async function abrirOS(os) {
   document.getElementById('causa').value = os.causa || '';
   document.getElementById('servicoRealizado').value = os.servico_realizado || '';
   document.getElementById('clienteSelect').value = os.cliente_id || '';
-  preencherBuscaClientePorId(os.cliente_id || '');
   await carregarEquipamentosDoCliente();
   document.getElementById('equipamentoSelect').value = os.equipamento_id || '';
-  alternarNovoEquipamento(false);
 
   const { data: pecasUsadas } = await supabaseClient.from('os_pecas').select('*').eq('os_id', os.id);
   document.getElementById('tabelaPecasUsadas').innerHTML = '';
@@ -1265,27 +902,8 @@ async function abrirOS(os) {
   calcularOrcamento();
   document.getElementById('btnImprimir').style.display = 'inline-block';
   document.getElementById('btnOrcamento').style.display = 'inline-block';
-  document.getElementById('btnExcluirOS').style.display = 'inline-block';
 
   window.scrollTo(0,0);
-}
-
-async function excluirOSAtual() {
-  const id = document.getElementById('osId').value;
-  const numeroOS = document.getElementById('numeroOS').value;
-  if (!id) return;
-
-  const confirmar = confirm(`Tem certeza que quer excluir a OS ${numeroOS}? Isso também remove as peças/itens vinculados a ela. Essa ação não pode ser desfeita.`);
-  if (!confirmar) return;
-
-  const { error } = await supabaseClient.from('ordens_servico').delete().eq('id', id);
-  if (error) {
-    alert('Erro ao excluir: ' + error.message);
-    return;
-  }
-  alert(`OS ${numeroOS} excluída.`);
-  limparForm();
-  carregarOS();
 }
 
 function imprimirOSAtual() {
@@ -1356,29 +974,11 @@ function coletarPecasDoFormulario() {
 async function salvarOS() {
   const id = document.getElementById('osId').value;
   const valorTotal = calcularOrcamento();
-  const clienteId = document.getElementById('clienteSelect').value || null;
-
-  // Se o usuário preencheu os campos de "novo equipamento", cadastra ele agora e usa o ID dele
-  let equipamentoIdFinal = document.getElementById('equipamentoSelect').value || null;
-  const novoTipo = document.getElementById('novoEquipTipo').value.trim();
-  const novoMarca = document.getElementById('novoEquipMarca').value.trim();
-  const novaCapacidade = document.getElementById('novoEquipCapacidade').value.trim();
-  const novaSerie = document.getElementById('novoEquipSerie').value.trim();
-
-  if (!equipamentoIdFinal && (novoTipo || novaSerie)) {
-    if (!clienteId) { alert('Selecione o cliente antes de cadastrar um equipamento novo.'); return; }
-    const { data: novoEquip, error: erroEquip } = await supabaseClient.from('equipamentos').insert({
-      cliente_id: clienteId, tipo: novoTipo, marca: novoMarca, capacidade: novaCapacidade, numero_serie: novaSerie,
-    }).select().single();
-    if (erroEquip) { alert('Erro ao cadastrar equipamento: ' + erroEquip.message); return; }
-    equipamentoIdFinal = novoEquip.id;
-  }
-
   const registro = {
     numero_os: document.getElementById('numeroOS').value,
     orcamento: document.getElementById('orcamento').value,
-    cliente_id: clienteId,
-    equipamento_id: equipamentoIdFinal,
+    cliente_id: document.getElementById('clienteSelect').value || null,
+    equipamento_id: document.getElementById('equipamentoSelect').value || null,
     status: document.getElementById('status').value,
     valor: valorTotal.toFixed(2),
     mao_de_obra: parseFloat(document.getElementById('maoDeObra').value) || 0,
@@ -1454,30 +1054,17 @@ function preencherServicoAutomatico() {
   document.getElementById('servicoRealizado').value = texto;
 }
 
-function calcularProximoNumeroOS() {
-  const numeros = todasOSCache
-    .map(os => parseInt(os.numero_os, 10))
-    .filter(n => !isNaN(n));
-  if (numeros.length === 0) return '';
-  return String(Math.max(...numeros) + 1);
-}
-
 function limparForm() {
   document.getElementById('tituloForm').textContent = 'Nova Ordem de Serviço';
   document.getElementById('osId').value = '';
-  ['orcamento','valor','descricaoDefeito','servicoRealizado'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('numeroOS').value = calcularProximoNumeroOS();
-  document.getElementById('orcamento').value = document.getElementById('numeroOS').value;
+  ['numeroOS','orcamento','valor','descricaoDefeito','servicoRealizado'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('status').value = 'aberta';
   document.getElementById('causa').value = '';
   document.getElementById('clienteSelect').value = '';
-  document.getElementById('clienteBusca').value = '';
   document.getElementById('equipamentoSelect').innerHTML = '<option value="">Selecione o cliente primeiro</option>';
-  alternarNovoEquipamento(false);
   document.getElementById('tabelaPecasUsadas').innerHTML = '';
   document.getElementById('btnImprimir').style.display = 'none';
   document.getElementById('btnOrcamento').style.display = 'none';
-  document.getElementById('btnExcluirOS').style.display = 'none';
 }
 
 // Orçamento acompanha automaticamente o número da OS
@@ -1490,19 +1077,6 @@ document.getElementById('numeroOS').addEventListener('input', (e) => {
   await carregarClientesSelect();
   await carregarOS();
   await carregarFrasesRapidas();
-  document.getElementById('numeroOS').value = calcularProximoNumeroOS();
-  document.getElementById('orcamento').value = document.getElementById('numeroOS').value;
-
-  const params = new URLSearchParams(window.location.search);
-  const idParaAbrir = params.get('abrir');
-  if (idParaAbrir) {
-    const osEncontrada = todasOSCache.find(os => os.id === idParaAbrir);
-    if (osEncontrada) {
-      await abrirOS(osEncontrada);
-      // rola até o formulário
-      document.getElementById('tituloForm').scrollIntoView({ behavior: 'smooth' });
-    }
-  }
 })();
 </script>
 </body>
