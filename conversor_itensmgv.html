@@ -121,6 +121,9 @@ function montarLinhaItensmgv(dados) {
     let valor = dados[campo.nome];
     if (campo.nome === 'PPPPPP' && campo.desc.includes('Preço/kg')) {
       linha += converterPrecoParaCentavosString(valor, campo.tamanho);
+    } else if (campo.nome === 'L' && (!valor || !String(valor).trim())) {
+      // o MGV7 rejeita o campo Lote em branco ("Lote inválido") — precisa vir preenchido com zeros quando não tem lote de verdade
+      linha += '0'.repeat(campo.tamanho);
     } else if (campo.tipo === 'numerico') {
       linha += preencherCampoNumerico(valor, campo.tamanho);
     } else if (campo.tipo === 'flag') {
@@ -221,7 +224,7 @@ function processarPlanilhaParaGerar() {
           DV: mapa.DV ? linha[mapa.DV] : '0',
           DE: mapa.DE ? linha[mapa.DE] : '0',
           CF: mapa.CF ? linha[mapa.CF] : '0',
-          L: mapa.L ? linha[mapa.L] : '',
+          L: mapa.L ? linha[mapa.L] : '000000000000',
           G: '', Z: '', CS: '0000',
           CT: '0', FR: '0', CE1: '0', CE2: '0', CON: '0',
           EAN: mapa.EAN ? linha[mapa.EAN] : '',
@@ -359,6 +362,7 @@ function processarTxtParaCorrigir() {
             PPPPPP: '000000', // não veio no arquivo original — precisa ser preenchido manualmente
             VVV: String(parseInt(decodificado.VVV, 10)),
             D1: m[2],
+            L: '000000000000', // MGV7 rejeita esse campo se vier só com espaço em branco — precisa vir zerado
           };
           linhasCorrigidas.push(montarLinhaItensmgv(dados));
           algumaLinhaSemPreco = true;
