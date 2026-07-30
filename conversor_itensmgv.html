@@ -121,8 +121,9 @@ function montarLinhaItensmgv(dados) {
     let valor = dados[campo.nome];
     if (campo.nome === 'PPPPPP' && campo.desc.includes('Preço/kg')) {
       linha += converterPrecoParaCentavosString(valor, campo.tamanho);
-    } else if (campo.nome === 'L' && (!valor || !String(valor).trim())) {
-      // o MGV7 rejeita o campo Lote em branco ("Lote inválido") — precisa vir preenchido com zeros quando não tem lote de verdade
+    } else if (['L', 'CS', 'GL'].includes(campo.nome) && (!valor || !String(valor).trim())) {
+      // o MGV7 rejeita esses campos quando vêm só com espaço em branco ("Lote inválido", "Código do Som inválido"...)
+      // — o manual diz "descontinuado, usar 0000/000000", então zeramos em vez de deixar em branco
       linha += '0'.repeat(campo.tamanho);
     } else if (campo.tipo === 'numerico') {
       linha += preencherCampoNumerico(valor, campo.tamanho);
