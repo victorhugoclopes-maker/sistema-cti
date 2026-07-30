@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTI Máquinas - Conversor Itensmgv</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="topbar">
+    <h1>CTI Máquinas</h1>
+    <nav>
+      <a href="dashboard.html">Início</a>
+      <a href="clientes.html">Clientes</a>
+      <a href="os.html">Ordens de Serviço</a>
+      <a href="estoque.html">Estoque (Peças)</a>
+      <a href="estoque_balancas.html">Estoque (Balanças)</a>
+      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
+      <a href="vendas.html">Vendas</a>
+      <a href="lacres.html">Lacres</a>
+      <a href="relatorios.html">Relatórios</a>
+      <a href="exportar.html">Exportar</a>
+      <a href="validador.html">Validador MGV7</a>
+      <a href="conversor_itensmgv.html" class="ativo">Conversor Itensmgv</a>
+      <a href="#" onclick="fazerLogout()">Sair</a>
+    </nav>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h2>📥 Gerar Itensmgv.txt a partir de Planilha</h2>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+        Sobe uma planilha (.xlsx ou .csv) com os dados dos itens do cliente. O sistema monta o arquivo <b>Itensmgv.txt</b> já no formato
+        certo de colunas fixas, pronto pra importar no MGV7.
+      </p>
+      <p style="font-size:12px;color:#6b7280;margin-bottom:12px;">
+        <b>Colunas que a planilha pode ter</b> (nomes flexíveis — aceita tanto o código técnico quanto o nome comum):<br>
+        Departamento (DD) • Tipo (T, 0-5) • Código do Item (CCCCCC) • Preço (PPPPPP, em reais — ex: 2,78) • Validade em dias (VVV) •
+        Descrição 1 (D1) • Descrição 2 (D2) • Fornecedor (CF) • Lote (L) • EAN (EAN) • Imprime Validade (DV, 0 ou 1) • Imprime Embalagem (DE, 0 ou 1).<br>
+        Só <b>Código do Item</b> e <b>Preço</b> são obrigatórios — o resto, se não vier, entra com o valor padrão (zeros/vazio).
+      </p>
+      <input type="file" id="planilhaInput" accept=".xlsx,.xls,.csv">
+      <div class="acoes">
+        <button onclick="processarPlanilhaParaGerar()">Ler Planilha</button>
+      </div>
+    </div>
+
+    <div class="card" id="previewGerarCard" style="display:none;">
+      <h2>Confira antes de baixar</h2>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoGerar"></p>
+      <div id="errosGerar" style="margin-bottom:12px;"></div>
+      <table>
+        <thead><tr><th>Código</th><th>Descrição</th><th>Preço</th><th>Departamento</th></tr></thead>
+        <tbody id="tabelaPreviewGerar"></tbody>
+      </table>
+      <div class="acoes">
+        <button onclick="baixarItensmgvGerado()">⬇️ Baixar Itensmgv.txt</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🔧 Corrigir um Itensmgv.txt que veio errado</h2>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+        Sobe o arquivo .txt que o cliente te mandou (mesmo que esteja com separador tipo <code>;</code> ou <code>,</code> em vez de colunas
+        fixas, ou com os tamanhos errados). O sistema tenta identificar os campos automaticamente e gera uma versão corrigida.
+      </p>
+      <input type="file" id="txtQuebradoInput" accept=".txt">
+      <div class="acoes">
+        <button onclick="processarTxtParaCorrigir()">Analisar e Corrigir</button>
+      </div>
+    </div>
+
+    <div class="card" id="previewCorrigirCard" style="display:none;">
+      <h2>Resultado da correção</h2>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoCorrigir"></p>
+      <div id="linhasProblemáticas" style="margin-bottom:12px;max-height:300px;overflow-y:auto;"></div>
+      <div class="acoes">
+        <button onclick="baixarItensmgvCorrigido()">⬇️ Baixar Itensmgv.txt corrigido</button>
+      </div>
+    </div>
+  </div>
+
+<script src="js/config.js"></script>
+<script src="js/validador.js"></script>
+<script>
+// ============================================================
+// Motor de geração — monta uma linha de largura fixa a partir de um objeto { DD, T, CCCCCC, ... }
+// ============================================================
+
+function preencherCampoNumerico(valor, tamanho) {
+  const limpo = String(valor ?? '').replace(/\D/g, '');
+  const semZerosEsquerda = limpo.replace(/^0+/, '') || '0';
+  const preenchido = semZerosEsquerda.padStart(tamanho, '0');
+  // se o número for maior do que cabe no campo, mantém os dígitos da DIREITA (mais significativos pro código real), não os da esquerda
+  return preenchido.length > tamanho ? preenchido.substring(preenchido.length - tamanho) : preenchido;
+}
+
+function preencherCampoTexto(valor, tamanho) {
+  const texto = String(valor ?? '');
+  return texto.padEnd(tamanho, ' ').substring(0, tamanho);
+}
+
+function converterPrecoParaCentavosString(valorPreco, tamanho) {
+  // aceita tanto "2,78" quanto "2.78" quanto já em centavos "000278"
+  let texto = String(valorPreco ?? '0').trim();
+  if (texto.includes(',') || texto.includes('.')) {
+    const numero = parseFloat(texto.replace(',', '.'));
+    const centavos = Math.round(numero * 100);
+    return String(centavos).padStart(tamanho, '0').substring(0, tamanho);
+  }
+  return preencherCampoNumerico(texto, tamanho);
+}
+
+// Monta a linha de 156 bytes (parte fixa) a partir de um objeto de dados já mapeado pelos nomes de campo (DD, T, CCCCCC...)
+function montarLinhaItensmgv(dados) {
+  const espec = ESPECIFICACOES.itensmgv.campos;
+  let linha = '';
+  espec.forEach(campo => {
+    let valor = dados[campo.nome];
+    if (campo.nome === 'PPPPPP' && campo.desc.includes('Preço/kg')) {
+      linha += converterPrecoParaCentavosString(valor, campo.tamanho);
+    } else if (campo.tipo === 'numerico') {
+      linha += preencherCampoNumerico(valor, campo.tamanho);
+    } else if (campo.tipo === 'flag') {
+      const v = (valor ?? '0').toString().trim();
+      linha += (campo.valoresValidos && campo.valoresValidos.includes(v) ? v : (campo.valoresValidos ? campo.valoresValidos[0] : v)).padEnd(campo.tamanho, ' ').substring(0, campo.tamanho);
+    } else {
+      linha += preencherCampoTexto(valor, campo.tamanho);
+    }
+  });
+  return linha;
+}
+
+// Gera os bytes em ISO-8859-1 (Latin1) — os equipamentos MGV7/balanças esperam essa codificação, não UTF-8
+function baixarComoLatin1(linhas, nomeArquivo) {
+  const conteudo = linhas.join('\r\n') + '\r\n';
+  const bytes = new Uint8Array(conteudo.length);
+  for (let i = 0; i < conteudo.length; i++) {
+    const codigo = conteudo.charCodeAt(i);
+    bytes[i] = codigo <= 255 ? codigo : 63; // caractere fora do Latin1 vira "?"
+  }
+  const blob = new Blob([bytes], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nomeArquivo;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// PARTE 1 — Gerar a partir de planilha
+// ============================================================
+
+const MAPA_COLUNAS_ITENSMGV = {
+  DD: ['dd', 'departamento', 'código departamento', 'codigo departamento'],
+  T: ['t', 'tipo', 'tipo de produto'],
+  CCCCCC: ['ccccccc', 'cccccc', 'código', 'codigo', 'código do item', 'codigo do item', 'plu'],
+  PPPPPP: ['pppppp', 'preço', 'preco', 'preço/kg', 'preco/kg', 'preço unitário', 'preco unitario'],
+  VVV: ['vvv', 'validade', 'dias de validade', 'validade dias'],
+  D1: ['d1', 'descrição', 'descricao', 'descrição 1', 'descricao 1', 'nome'],
+  D2: ['d2', 'descrição 2', 'descricao 2'],
+  CF: ['cf', 'fornecedor', 'código fornecedor', 'codigo fornecedor'],
+  L: ['l', 'lote'],
+  EAN: ['ean', 'ean-13', 'código de barras', 'codigo de barras', 'ean fornecedor'],
+  DV: ['dv', 'imprime validade'],
+  DE: ['de', 'imprime embalagem'],
+};
+
+let itensGeradosParaBaixar = [];
+
+function identificarColunaItensmgv(cabecalho) {
+  const c = cabecalho.trim().toLowerCase();
+  for (const [campo, opcoes] of Object.entries(MAPA_COLUNAS_ITENSMGV)) {
+    if (opcoes.includes(c)) return campo;
+  }
+  return null;
+}
+
+function processarPlanilhaParaGerar() {
+  const input = document.getElementById('planilhaInput');
+  if (!input.files.length) { alert('Selecione a planilha primeiro'); return; }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const workbook = XLSX.read(e.target.result, { type: 'array' });
+      const aba = workbook.Sheets[workbook.SheetNames[0]];
+      const linhas = XLSX.utils.sheet_to_json(aba, { defval: '' });
+      if (linhas.length === 0) throw new Error('Planilha vazia.');
+
+      const cabecalhos = Object.keys(linhas[0]);
+      const mapa = {};
+      cabecalhos.forEach(cab => {
+        const campo = identificarColunaItensmgv(cab);
+        if (campo) mapa[campo] = cab;
+      });
+
+      if (!mapa.CCCCCC) throw new Error('Não encontrei a coluna de "Código do Item" na planilha.');
+      if (!mapa.PPPPPP) throw new Error('Não encontrei a coluna de "Preço" na planilha.');
+
+      const erros = [];
+      itensGeradosParaBaixar = [];
+      const linhasGeradas = [];
+
+      linhas.forEach((linha, idx) => {
+        const codigo = String(linha[mapa.CCCCCC] || '').trim();
+        if (!codigo) return; // pula linha vazia
+
+        const dados = {
+          DD: mapa.DD ? linha[mapa.DD] : '1',
+          T: mapa.T ? linha[mapa.T] : '0',
+          CCCCCC: codigo,
+          PPPPPP: mapa.PPPPPP ? linha[mapa.PPPPPP] : '0',
+          VVV: mapa.VVV ? linha[mapa.VVV] : '0',
+          D1: mapa.D1 ? linha[mapa.D1] : '',
+          D2: mapa.D2 ? linha[mapa.D2] : '',
+          RRRRRR: '0', FFFF: '0', IIIIII: '0',
+          DV: mapa.DV ? linha[mapa.DV] : '0',
+          DE: mapa.DE ? linha[mapa.DE] : '0',
+          CF: mapa.CF ? linha[mapa.CF] : '0',
+          L: mapa.L ? linha[mapa.L] : '',
+          G: '', Z: '', CS: '0000',
+          CT: '0', FR: '0', CE1: '0', CE2: '0', CON: '0',
+          EAN: mapa.EAN ? linha[mapa.EAN] : '',
+          GL: '',
+        };
+
+        const linhaGerada = montarLinhaItensmgv(dados);
+        linhasGeradas.push(linhaGerada);
+
+        itensGeradosParaBaixar.push({
+          codigo, descricao: dados.D1, preco: dados.PPPPPP, departamento: dados.DD,
+        });
+      });
+
+      window._linhasItensmgvGeradas = linhasGeradas;
+      exibirPreviewGerar(erros);
+    } catch (err) {
+      alert('Erro ao ler a planilha: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(input.files[0]);
+}
+
+function exibirPreviewGerar(erros) {
+  document.getElementById('previewGerarCard').style.display = 'block';
+  document.getElementById('resumoGerar').textContent = `${itensGeradosParaBaixar.length} item(ns) prontos pra gerar.`;
+
+  const errosDiv = document.getElementById('errosGerar');
+  errosDiv.innerHTML = '';
+  erros.slice(0, 50).forEach(erro => {
+    const div = document.createElement('div');
+    div.style.cssText = 'background:#fee2e2;color:#991b1b;padding:6px 10px;border-radius:4px;margin-bottom:4px;font-size:13px;';
+    div.textContent = erro;
+    errosDiv.appendChild(div);
+  });
+
+  const tbody = document.getElementById('tabelaPreviewGerar');
+  tbody.innerHTML = '';
+  itensGeradosParaBaixar.slice(0, 300).forEach(item => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${item.codigo}</td><td>${item.descricao}</td><td>${item.preco}</td><td>${item.departamento}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function baixarItensmgvGerado() {
+  if (!window._linhasItensmgvGeradas || window._linhasItensmgvGeradas.length === 0) {
+    alert('Nada pra baixar ainda.');
+    return;
+  }
+  baixarComoLatin1(window._linhasItensmgvGeradas, 'Itensmgv.txt');
+}
+
+// ============================================================
+// PARTE 2 — Corrigir um arquivo já existente e quebrado
+// ============================================================
+
+function tentarDetectarSeparador(linha) {
+  const candidatos = [';', ',', '|', '\t'];
+  for (const sep of candidatos) {
+    const partes = linha.split(sep);
+    // itensmgv tem pelo menos 24 campos na parte fixa
+    if (partes.length >= 24) return sep;
+  }
+  return null;
+}
+
+// Detecta o padrão "vários dígitos colados + espaço + descrição livre" (comum em exportações quebradas
+// de outros sistemas, onde Departamento+Código+Validade ficam grudados sem separador, e só a descrição
+// vem solta no final). Retorna o tamanho do bloco de dígitos se o padrão for consistente na maioria das linhas.
+function detectarPadraoCodigoValidadeDescricao(linhas) {
+  const contagemPorTamanho = {};
+  linhas.forEach(linha => {
+    const m = linha.match(/^(\d+)\s(.+)$/);
+    if (m) {
+      const tam = m[1].length;
+      contagemPorTamanho[tam] = (contagemPorTamanho[tam] || 0) + 1;
+    }
+  });
+  let melhorTamanho = null, melhorContagem = 0;
+  for (const [tam, qtd] of Object.entries(contagemPorTamanho)) {
+    if (qtd > melhorContagem) { melhorContagem = qtd; melhorTamanho = parseInt(tam); }
+  }
+  // só considera válido se pelo menos 80% das linhas seguirem esse mesmo padrão
+  if (melhorTamanho && melhorContagem >= linhas.length * 0.8) return melhorTamanho;
+  return null;
+}
+
+// Quando o bloco de dígitos tem exatamente 20 caracteres, o padrão observado é:
+// DD (2) + Código do Item (9) + Dias de Validade (9) — descoberto analisando um arquivo real de cliente
+function decodificarBlocoCodigoValidade(bloco) {
+  if (bloco.length !== 20) return null;
+  return {
+    DD: bloco.substring(0, 2),
+    CCCCCC: bloco.substring(2, 11), // 9 dígitos — será truncado pros últimos 6 na hora de montar a linha
+    VVV: bloco.substring(11, 20),   // 9 dígitos — o valor numérico (sem zeros à esquerda) vira a validade
+  };
+}
+
+function processarTxtParaCorrigir() {
+  const input = document.getElementById('txtQuebradoInput');
+  if (!input.files.length) { alert('Selecione o arquivo primeiro'); return; }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const conteudo = e.target.result;
+    const linhasOriginais = conteudo.split(/\r?\n/).filter(l => l.trim().length > 0);
+    const espec = ESPECIFICACOES.itensmgv.campos;
+
+    const linhasCorrigidas = [];
+    const problemas = [];
+    let algumaLinhaSemPreco = false;
+
+    // checa uma vez só, pra todo o arquivo, se o padrão "código+validade colados" se aplica
+    const tamanhoBlocoDetectado = detectarPadraoCodigoValidadeDescricao(linhasOriginais);
+
+    linhasOriginais.forEach((linhaOriginal, idx) => {
+      const numeroLinha = idx + 1;
+
+      // já está com o tamanho certo? aí só valida e mantém
+      if (linhaOriginal.length === comprimentoFixo(espec)) {
+        linhasCorrigidas.push(linhaOriginal);
+        return;
+      }
+
+      // padrão "20 dígitos colados + espaço + descrição" (Departamento+Código+Validade, sem Preço)
+      if (tamanhoBlocoDetectado === 20) {
+        const m = linhaOriginal.match(/^(\d{20})\s(.+)$/);
+        if (m) {
+          const decodificado = decodificarBlocoCodigoValidade(m[1]);
+          const dados = {
+            DD: decodificado.DD,
+            T: '0',
+            CCCCCC: decodificado.CCCCCC,
+            PPPPPP: '000000', // não veio no arquivo original — precisa ser preenchido manualmente
+            VVV: String(parseInt(decodificado.VVV, 10)),
+            D1: m[2],
+          };
+          linhasCorrigidas.push(montarLinhaItensmgv(dados));
+          algumaLinhaSemPreco = true;
+          return;
+        }
+      }
+
+      // tenta separador
+      const separador = tentarDetectarSeparador(linhaOriginal);
+      if (separador) {
+        const partes = linhaOriginal.split(separador);
+        const dados = {};
+        espec.forEach((campo, i) => { dados[campo.nome] = partes[i] !== undefined ? partes[i].trim() : ''; });
+        const novaLinha = montarLinhaItensmgv(dados);
+        linhasCorrigidas.push(novaLinha);
+        problemas.push(`Linha ${numeroLinha}: identificada como separada por "${separador === '\t' ? 'TAB' : separador}" — convertida pra largura fixa.`);
+        return;
+      }
+
+      // não identificou — mantém original e avisa, pra revisão manual
+      linhasCorrigidas.push(linhaOriginal);
+      problemas.push(`⚠️ Linha ${numeroLinha}: não consegui identificar o formato automaticamente (tamanho ${linhaOriginal.length}, sem separador reconhecido). Mantida como estava — revise manualmente.`);
+    });
+
+    if (tamanhoBlocoDetectado === 20 && algumaLinhaSemPreco) {
+      problemas.unshift(`🔴 IMPORTANTE: identifiquei o padrão "Departamento+Código+Validade colados" nesse arquivo — mas ele NÃO tem o campo de Preço em lugar nenhum. Recuperei Departamento, Código, Validade e Descrição certinho, mas o Preço de TODOS os itens ficou como "000000" (zero) — você precisa preencher manualmente antes de importar no MGV7, ou pedir pro cliente reenviar com o preço incluso.`);
+    }
+
+    window._linhasItensmgvCorrigidas = linhasCorrigidas;
+    exibirResultadoCorrecao(linhasOriginais.length, problemas);
+  };
+  reader.readAsText(input.files[0], 'ISO-8859-1');
+}
+
+function exibirResultadoCorrecao(totalLinhas, problemas) {
+  document.getElementById('previewCorrigirCard').style.display = 'block';
+  const semProblema = totalLinhas - problemas.filter(p => p.startsWith('⚠️')).length;
+  document.getElementById('resumoCorrigir').textContent = `${totalLinhas} linha(s) processadas. ${problemas.length} precisaram de ajuste.`;
+
+  const div = document.getElementById('linhasProblemáticas');
+  div.innerHTML = '';
+  if (problemas.length === 0) {
+    div.innerHTML = '<div class="linha-resultado ok">Todas as linhas já estavam no formato certo ✔</div>';
+  } else {
+    problemas.forEach(p => {
+      const linha = document.createElement('div');
+      const ehAviso = p.startsWith('⚠️') || p.startsWith('🔴');
+      linha.style.cssText = ehAviso
+        ? 'background:#fee2e2;color:#991b1b;padding:6px 10px;border-radius:4px;margin-bottom:4px;font-size:13px;'
+        : 'background:#dcfce7;color:#166534;padding:6px 10px;border-radius:4px;margin-bottom:4px;font-size:13px;';
+      linha.textContent = p;
+      div.appendChild(linha);
+    });
+  }
+}
+
+function baixarItensmgvCorrigido() {
+  if (!window._linhasItensmgvCorrigidas) { alert('Nada pra baixar ainda.'); return; }
+  baixarComoLatin1(window._linhasItensmgvCorrigidas, 'Itensmgv_corrigido.txt');
+}
+
+(async () => { await protegerPagina(); })();
+</script>
+</body>
+</html>

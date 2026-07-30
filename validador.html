@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CTI Máquinas - Validador MGV</title>
+<title>CTI Máquinas - Validador MGV7</title>
 <link rel="stylesheet" href="css/style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -21,18 +21,53 @@
       <a href="lacres.html">Lacres</a>
       <a href="relatorios.html">Relatórios</a>
       <a href="exportar.html">Exportar</a>
-      <a href="validador.html" class="ativo">Validador MGV</a>
+      <a href="validador.html" class="ativo">Validador MGV7</a>
+      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
       <a href="#" onclick="fazerLogout()">Sair</a>
     </nav>
   </div>
 
   <div class="container">
     <div class="card">
-      <h2>Validador ITENSMGV.TXT (Version 4)</h2>
+      <h2>Validador de Arquivos MGV7 (Toledo)</h2>
       <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
-        Selecione o arquivo ITENSMGV.TXT para checar a estrutura. A validação roda no navegador — o arquivo não é enviado a nenhum servidor.
+        Confere a estrutura de qualquer um dos 22 tipos de arquivo de importação/exportação do MGV7 (campos de largura fixa).
+        Roda direto no navegador — o arquivo não é enviado a nenhum servidor.
       </p>
-      <input type="file" id="arquivoInput" accept=".txt">
+      <div class="form-grid">
+        <div>
+          <label>Tipo de arquivo</label>
+          <select id="tipoArquivoSelect">
+            <option value="itensmgv">01. Itens (Itensmgv.txt)</option>
+            <option value="infnutri">02. Informação Nutricional (Infnutri.txt)</option>
+            <option value="txinfo">03. Informações Extras (Txinfo.txt)</option>
+            <option value="txforn">04. Fornecedores (Txforn.txt)</option>
+            <option value="fraciona">05. Fracionadores (Fraciona.txt)</option>
+            <option value="conserva">06. Conservação (Conserva.txt)</option>
+            <option value="campext1">07. Campo Extra 1 (Campext1.txt)</option>
+            <option value="campext2">08. Campo Extra 2 (Campext2.txt)</option>
+            <option value="campext3">09. Campo Extra 3 (Campext3.txt)</option>
+            <option value="campext4">10. Campo Extra 4 (Campext4.txt)</option>
+            <option value="tara">11. Taras Pré-determinadas (Tara.txt)</option>
+            <option value="glaciados">12. Percentual de Glaciamento (Glaciados.txt)</option>
+            <option value="precopro">13. Preço Promocional (Precopro.txt)</option>
+            <option value="txteclas">14. Teclado de Acesso Rápido (Txteclas.txt)</option>
+            <option value="txmens">15. Mensagens Promocionais (Txmens.txt)</option>
+            <option value="precomgv">16. Preços Alterados (Precomgv.txt)</option>
+            <option value="exclitem">17. Exclusão de Item (Exclitem.txt)</option>
+            <option value="opecad">18. Cadastro de Operadores (Opecad.txt)</option>
+            <option value="midias">19. Mídias (MIDIAS.TXT)</option>
+            <option value="infnutri_chile">20. Info. Nutricional Chile (INFNUTRI_CHILE.JSON)</option>
+            <option value="imagem_impressao">21. Imagens via Texto (IMAGEM_IMPRESSAO.TXT)</option>
+            <option value="preco_futuro">22. Preço Futuro (PRECO_FUTURO.TXT)</option>
+          </select>
+        </div>
+        <div>
+          <label>Arquivo</label>
+          <input type="file" id="arquivoInput" accept=".txt,.json">
+        </div>
+      </div>
+      <p id="descricaoTipo" style="font-size:12px;color:#6b7280;margin:8px 0;font-style:italic;"></p>
       <div class="acoes">
         <button onclick="validarArquivo()">Validar</button>
       </div>
@@ -41,15 +76,21 @@
     <div class="card" id="resultadoCard" style="display:none;">
       <h2>Resultado</h2>
       <p id="resumo" style="margin-bottom:12px;font-weight:bold;"></p>
-      <div id="listaResultados"></div>
+      <div id="listaAvisos" style="margin-bottom:12px;"></div>
+      <div id="listaResultados" style="max-height:500px;overflow-y:auto;"></div>
     </div>
 
     <div class="card">
-      <h2>Regras configuradas</h2>
+      <h2>Como funciona</h2>
       <p style="font-size:13px;color:#6b7280;">
-        Este validador checa estrutura básica (nº de colunas por linha, separador, campos vazios em posições obrigatórias).
-        As regras específicas da Version 4 podem ser ajustadas no código (js/validador.js) conforme a especificação exata
-        que você já validou anteriormente com o Especificacao_ItensMGV7.docx.
+        A maioria dos arquivos do MGV7 usa <b>campos de largura fixa</b> (cada informação ocupa sempre a mesma quantidade de caracteres,
+        sem separador entre eles). O validador confere: se cada linha tem o tamanho certo, se os campos que devem ser numéricos
+        realmente só têm números, se os campos obrigatórios não estão vazios, e se os campos de opção (tipo "0 ou 1") têm um valor válido.
+      </p>
+      <p style="font-size:13px;color:#6b7280;margin-top:8px;">
+        Alguns arquivos (Itensmgv, Infnutri, Txmens, Imagem_Impressao) têm uma parte fixa seguida de seções <b>opcionais</b> separadas
+        por "<b>|</b>" — essas seções variam de tamanho conforme quantas associações existem, então só são checadas de forma leve (avisos),
+        não travam a validação.
       </p>
     </div>
   </div>
@@ -57,37 +98,98 @@
 <script src="js/config.js"></script>
 <script src="js/validador.js"></script>
 <script>
-(async () => { await protegerPagina(); })();
+(async () => { await protegerPagina(); atualizarDescricaoTipo(); })();
+
+const DESCRICOES_TIPO = {
+  itensmgv: 'Cadastro principal de itens (o mais usado). Campos fixos: 156 bytes + seções opcionais.',
+  infnutri: 'Informação nutricional RDC 359/360 (+ opcional RDC 429). Campos fixos: 49 bytes + seções opcionais.',
+  txinfo: 'Textos de receita/composição/dicas de consumo associados aos itens. 1.226 bytes por linha.',
+  txforn: 'Cadastro de fornecedores. 384 bytes por linha.',
+  fraciona: 'Cadastro de fracionadores. 384 bytes por linha.',
+  conserva: 'Dicas de conservação/consumo. 664 bytes por linha.',
+  campext1: 'Informações adicionais — Campo Extra 1. 384 bytes por linha.',
+  campext2: 'Informações adicionais — Campo Extra 2. 384 bytes por linha.',
+  campext3: 'Informações adicionais — Campo Extra 3 (só Prix6/Prix6 Touch). 386 bytes por linha.',
+  campext4: 'Informações adicionais — Campo Extra 4 (só Prix6/Prix6 Touch). 386 bytes por linha.',
+  tara: 'Taras pré-determinadas associadas a itens (máx. 250 taras). 38 bytes por linha.',
+  glaciados: 'Percentuais de glaciamento pra venda por peso glaciado. 30 bytes por linha.',
+  precopro: 'Preço promocional pra clientes com cartão fidelidade. 12 bytes por linha.',
+  txteclas: 'Associação de itens às teclas de acesso rápido. Tem linhas "OBS" (105 bytes) e linhas de tecla (variável).',
+  txmens: 'Mensagens promocionais das balanças. Campos fixos: 703 bytes + seção opcional de mensagem dinâmica.',
+  precomgv: 'Alteração de preços via importação automática (precisa do ARQSOK.TXT junto). 12 bytes por linha.',
+  exclitem: 'Exclusão de item do cadastro. 8 bytes por linha.',
+  opecad: 'Cadastro de operadores das balanças. 105 bytes por linha.',
+  midias: 'Cadastro de mídias (imagens/vídeos), precisa vir com a pasta MIDIAS junto. 233 bytes por linha.',
+  infnutri_chile: 'Informação nutricional padrão chileno — formato JSON, não campos fixos.',
+  imagem_impressao: 'Importação/exportação de imagens via texto (base64). Campos fixos: 105 bytes + seção de imagem.',
+  preco_futuro: 'Preço futuro com data de vigência (requer MGV7 7.6.2+). 80 bytes por linha.',
+};
+
+function atualizarDescricaoTipo() {
+  const tipo = document.getElementById('tipoArquivoSelect').value;
+  document.getElementById('descricaoTipo').textContent = DESCRICOES_TIPO[tipo] || '';
+}
+document.getElementById('tipoArquivoSelect').addEventListener('change', atualizarDescricaoTipo);
+
+// tenta adivinhar o tipo quando o usuário escolhe o arquivo
+document.getElementById('arquivoInput').addEventListener('change', () => {
+  const input = document.getElementById('arquivoInput');
+  if (!input.files.length) return;
+  const tipoDetectado = detectarTipoPorNomeArquivo(input.files[0].name);
+  if (tipoDetectado) {
+    document.getElementById('tipoArquivoSelect').value = tipoDetectado;
+    atualizarDescricaoTipo();
+  }
+});
 
 function validarArquivo() {
   const input = document.getElementById('arquivoInput');
   if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
+  const tipo = document.getElementById('tipoArquivoSelect').value;
+
   const reader = new FileReader();
   reader.onload = (e) => {
     const conteudo = e.target.result;
-    const resultado = validarItensMGV(conteudo);
+    const resultado = validarArquivoMGV(conteudo, tipo);
     exibirResultado(resultado);
   };
-  reader.readAsText(input.files[0], 'ISO-8859-1');
+  // JSON sempre em UTF-8; os arquivos de largura fixa geralmente vêm em ISO-8859-1 (Latin1)
+  reader.readAsText(input.files[0], tipo === 'infnutri_chile' ? 'UTF-8' : 'ISO-8859-1');
 }
 
 function exibirResultado(resultado) {
   document.getElementById('resultadoCard').style.display = 'block';
   const resumo = document.getElementById('resumo');
-  resumo.textContent = `${resultado.linhas} linhas analisadas — ${resultado.erros.length} erro(s) encontrado(s)`;
+  resumo.textContent = `${resultado.linhas} linha(s)/item(ns) analisado(s) — ${resultado.erros.length} erro(s) encontrado(s)`;
   resumo.style.color = resultado.erros.length ? '#dc2626' : '#065f46';
+
+  const avisosDiv = document.getElementById('listaAvisos');
+  avisosDiv.innerHTML = '';
+  (resultado.avisos || []).forEach(aviso => {
+    const div = document.createElement('div');
+    div.className = 'linha-resultado';
+    div.style.cssText = 'background:#fef9c3;color:#854d0e;padding:6px 10px;border-radius:4px;margin-bottom:4px;font-size:13px;';
+    div.textContent = '⚠️ ' + aviso;
+    avisosDiv.appendChild(div);
+  });
 
   const lista = document.getElementById('listaResultados');
   lista.innerHTML = '';
   if (resultado.erros.length === 0) {
     lista.innerHTML = '<div class="linha-resultado ok">Nenhum erro estrutural encontrado ✔</div>';
   } else {
-    resultado.erros.forEach(erro => {
+    resultado.erros.slice(0, 500).forEach(erro => {
       const div = document.createElement('div');
       div.className = 'linha-resultado erro-item';
       div.textContent = erro;
       lista.appendChild(div);
     });
+    if (resultado.erros.length > 500) {
+      const div = document.createElement('div');
+      div.style.cssText = 'padding:8px;font-style:italic;color:#6b7280;';
+      div.textContent = `... e mais ${resultado.erros.length - 500} erro(s) (mostrando só os primeiros 500)`;
+      lista.appendChild(div);
+    }
   }
 }
 </script>
