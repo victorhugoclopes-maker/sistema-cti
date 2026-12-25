@@ -3,298 +3,360 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Lacres</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/lib/supabase.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html">Início</a>
-      <a href="clientes.html">Clientes</a>
-      <a href="os.html">Ordens de Serviço</a>
-      <a href="estoque.html">Estoque (Peças)</a>
-      <a href="estoque_balancas.html">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html">Vendas</a>
-      <a href="lacres.html" class="ativo">Lacres</a>
-      <a href="relatorios.html">Relatórios</a>
-      <a href="exportar.html">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
     <div class="card">
-      <h2>Buscar um Número</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">Digite o número de um lacre ou selo pra descobrir com qual técnico ele está.</p>
+      <h2>Registrar lacre ou selo usado</h2>
+      <p class="dica">Quando usar um lacre ou selo numa OS, registre aqui. Ele passa a aparecer como "usado" e não pode ser registrado de novo.</p>
       <div class="form-grid">
-        <div><label>Tipo</label>
-          <select id="buscaLacreTipo">
-            <option value="Lacre">Lacre</option>
-            <option value="Selo IPEM">Selo IPEM</option>
-          </select>
-        </div>
-        <div><label>Número</label><input type="text" id="buscaLacreNumero" placeholder="Ex: 4855 ou 31.523.978"></div>
-      </div>
-      <button onclick="buscarLacre()">Buscar</button>
-      <p id="resultadoBuscaLacre" style="margin-top:10px;font-weight:bold;"></p>
-    </div>
-
-    <div class="card">
-      <h2>Registrar Uso (debitar um número)</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">Quando o técnico usar um lacre/selo numa OS, registra aqui — ele passa a aparecer como "usado" e some da lista de disponíveis.</p>
-      <div class="form-grid">
-        <div><label>Tipo</label>
+        <div><label for="usoTipo">Tipo</label>
           <select id="usoTipo">
             <option value="Lacre">Lacre</option>
             <option value="Selo IPEM">Selo IPEM</option>
           </select>
         </div>
-        <div><label>Número usado</label><input type="text" id="usoNumero" placeholder="Ex: 4855 ou 31.523.978"></div>
-        <div><label>Nº da OS</label><input id="usoNumeroOS" placeholder="Ex: 5389"></div>
-        <div><label>Data</label><input type="date" id="usoData"></div>
+        <div><label for="usoNumero">Número usado</label><input type="text" id="usoNumero" inputmode="numeric" placeholder="Ex: 4855 ou 31.523.978" autocomplete="off"></div>
+        <div><label for="usoNumeroOS">Nº da OS</label><input id="usoNumeroOS" inputmode="numeric" placeholder="Ex: 5389" autocomplete="off"></div>
+        <div><label for="usoData">Data</label><input type="date" id="usoData"></div>
       </div>
       <div class="acoes">
-        <button onclick="registrarUso()">✔️ Marcar como Usado</button>
+        <button onclick="acao(this, registrarUso)">✔️ Marcar como usado</button>
+        <button class="secundario" id="btnVoltarOS" style="display:none;">← Voltar para a OS</button>
       </div>
+      <p id="usadosNestaOS" style="margin-top:10px;font-size:15px;"></p>
     </div>
 
     <div class="card">
-      <h2>Novo Pacote</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">O tamanho do pacote pode variar (5, 10, 100... o que fizer sentido pra você).</p>
+      <h2>Consultar um número</h2>
+      <p class="dica">Digite o número de um lacre ou selo para saber se já foi usado e com qual técnico ele está.</p>
       <div class="form-grid">
-        <div><label>Tipo</label>
+        <div><label for="buscaLacreTipo">Tipo</label>
+          <select id="buscaLacreTipo">
+            <option value="Lacre">Lacre</option>
+            <option value="Selo IPEM">Selo IPEM</option>
+          </select>
+        </div>
+        <div><label for="buscaLacreNumero">Número</label><input type="text" id="buscaLacreNumero" inputmode="numeric" placeholder="Ex: 4855 ou 31.523.978" autocomplete="off"></div>
+      </div>
+      <button onclick="buscarLacre()">Consultar</button>
+      <p id="resultadoBuscaLacre" role="status" style="margin-top:10px;font-weight:bold;"></p>
+      <div class="acoes" id="acoesBuscaLacre" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="card so-admin">
+      <h2>Novo pacote</h2>
+      <p class="dica">O tamanho do pacote pode variar (5, 10, 100... o que fizer sentido).</p>
+      <div class="form-grid">
+        <div><label for="lacreTipo">Tipo</label>
           <select id="lacreTipo">
             <option value="Lacre">Lacre</option>
             <option value="Selo IPEM">Selo IPEM</option>
           </select>
         </div>
-        <div><label>Quantidade no pacote</label><input type="number" id="lacreQuantidade" value="10" oninput="calcularFinal()"></div>
-        <div><label>Número inicial</label><input type="text" id="lacreInicial" oninput="calcularFinal()" placeholder="Ex: 4801 ou 31.523.971"></div>
-        <div><label>Número final (calculado)</label><input type="text" id="lacreFinal" readonly style="background:#f3f4f6;"></div>
-        <div><label>Técnico</label><input id="lacreTecnico" list="listaTecnicos" placeholder="Nome do técnico"></div>
+        <div><label for="lacreQuantidade">Quantidade no pacote</label><input type="number" id="lacreQuantidade" value="10" min="1" inputmode="numeric" oninput="calcularFinal()"></div>
+        <div><label for="lacreInicial">Número inicial</label><input type="text" id="lacreInicial" inputmode="numeric" oninput="calcularFinal()" placeholder="Ex: 4801 ou 31.523.971" autocomplete="off"></div>
+        <div><label for="lacreFinal">Número final (calculado)</label><input type="text" id="lacreFinal" readonly style="background:#f3f4f6;"></div>
+        <div><label for="lacreTecnico">Técnico</label><input id="lacreTecnico" list="listaTecnicos" placeholder="Nome do técnico"></div>
         <datalist id="listaTecnicos"></datalist>
-        <div><label>Data de atribuição</label><input type="date" id="lacreData"></div>
+        <div><label for="lacreData">Data de atribuição</label><input type="date" id="lacreData"></div>
       </div>
-      <label>Observações</label>
+      <label for="lacreObservacoes">Observações</label>
       <textarea id="lacreObservacoes" placeholder="Opcional"></textarea>
       <div class="acoes">
-        <button onclick="salvarPacote()">Salvar Pacote</button>
+        <button onclick="acao(this, salvarPacote)">Salvar pacote</button>
       </div>
     </div>
 
     <div class="card">
-      <h2>Pacotes Atribuídos</h2>
-      <input type="text" id="buscaPacote" placeholder="🔍 Buscar por técnico ou número..." oninput="filtrarPacotes()" style="margin-bottom:14px;">
-      <table>
+      <h2>Pacotes atribuídos</h2>
+      <input type="search" id="buscaPacote" placeholder="🔍 Buscar por técnico ou número..." aria-label="Buscar pacote" oninput="filtrarPacotes()">
+      <table class="lista">
         <thead><tr><th>Tipo</th><th>Faixa</th><th>Técnico</th><th>Data</th><th>Qtd</th><th>Restantes</th><th></th></tr></thead>
-        <tbody id="tabelaPacotes"></tbody>
+        <tbody id="tabelaPacotes"><tr><td colspan="7" class="vazio">Carregando...</td></tr></tbody>
       </table>
     </div>
   </div>
+
+<div id="modalUsados" class="modal-fundo">
+  <div class="modal-caixa">
+    <h2 id="tituloUsados">Usados no pacote</h2>
+    <div id="listaUsados"></div>
+    <button class="secundario" onclick="document.getElementById('modalUsados').style.display='none'" style="margin-top:14px;">Fechar</button>
+  </div>
+</div>
 
 <script src="js/config.js"></script>
 <script>
 let todosPacotesCache = [];
 let todosUsadosCache = [];
 
-// Aceita tanto "4855" quanto "31.523.978" — remove pontos e converte pra número
+// Aceita tanto "4855" quanto "31.523.978" — tira pontos e espaços. Só números inteiros positivos.
 function parseNumeroLacre(texto) {
-  if (!texto) return NaN;
-  const limpo = texto.toString().replace(/\./g, '').replace(/\s/g, '');
+  const limpo = String(texto ?? '').replace(/[.\s]/g, '');
+  if (!/^\d{1,15}$/.test(limpo)) return NaN;
   return parseInt(limpo, 10);
 }
 
-// Formata de volta com pontos de milhar, só pra facilitar a leitura de números grandes (tipo Selo IPEM)
+// Mostra com pontos de milhar os números grandes (tipo Selo IPEM)
 function formatarNumeroLacre(numero) {
-  if (numero >= 100000) return numero.toLocaleString('pt-BR').replace(/,/g, '.');
-  return String(numero);
+  const n = Number(numero);
+  if (n >= 100000) return n.toLocaleString('pt-BR');
+  return String(n);
 }
 
-function contarUsadosNoPacote(pacote) {
+function usadosDoPacote(pacote) {
   return todosUsadosCache.filter(u =>
-    u.tipo === pacote.tipo && u.numero >= pacote.numero_inicial && u.numero <= pacote.numero_final
-  ).length;
+    u.tipo === pacote.tipo && Number(u.numero) >= Number(pacote.numero_inicial) && Number(u.numero) <= Number(pacote.numero_final));
+}
+
+function fraseJaUsado(tipo, numero, u) {
+  return `${tipo} ${formatarNumeroLacre(numero)} JÁ FOI USADO na OS ${u.numero_os || '(sem número)'}, em ${formatarData(u.data_uso)}${u.tecnico ? ', técnico ' + u.tecnico : ''}.`;
 }
 
 async function registrarUso() {
   const tipo = document.getElementById('usoTipo').value;
   const numero = parseNumeroLacre(document.getElementById('usoNumero').value);
   const numeroOS = document.getElementById('usoNumeroOS').value.trim();
+  if (isNaN(numero)) throw new Error('Digite o número do lacre (só números).');
 
-  if (isNaN(numero)) { alert('Digite um número válido.'); return; }
+  await carregarUsados(); // pega o que outra pessoa possa ter registrado agora há pouco
+  const jaUsado = todosUsadosCache.find(u => u.tipo === tipo && Number(u.numero) === numero);
+  if (jaUsado) throw new Error(fraseJaUsado(tipo, numero, jaUsado));
 
-  // já foi usado antes?
-  const jaUsado = todosUsadosCache.find(u => u.tipo === tipo && u.numero === numero);
-  if (jaUsado) {
-    alert(`Esse ${tipo} (${formatarNumeroLacre(numero)}) já foi marcado como usado antes, na OS ${jaUsado.numero_os || '(sem número)'}, em ${formatarData(jaUsado.data_uso)}.`);
-    return;
+  const pacote = todosPacotesCache.find(p => p.tipo === tipo && numero >= Number(p.numero_inicial) && numero <= Number(p.numero_final));
+  if (!pacote && !confirm(`O número ${formatarNumeroLacre(numero)} não está em nenhum pacote de ${tipo} cadastrado. Pode ter sido digitado errado. Registrar mesmo assim?`)) return;
+  if (!numeroOS && !confirm('Você não informou o número da OS. Registrar mesmo assim?')) return;
+
+  try {
+    await consultar(supabaseClient.from('lacres_usados').insert({
+      tipo, numero,
+      numero_os: numeroOS || null,
+      tecnico: pacote?.tecnico || usuarioAtual.nome || null,
+      data_uso: document.getElementById('usoData').value || hoje(),
+    }));
+  } catch (e) {
+    if (e.code === '23505') { // outra pessoa registrou o mesmo número no mesmo instante
+      await carregarUsados();
+      const u = todosUsadosCache.find(x => x.tipo === tipo && Number(x.numero) === numero);
+      throw new Error(u ? fraseJaUsado(tipo, numero, u) : 'Esse número já foi registrado como usado.');
+    }
+    throw e;
   }
 
-  const pacote = todosPacotesCache.find(p => p.tipo === tipo && numero >= p.numero_inicial && numero <= p.numero_final);
-
-  const { error } = await supabaseClient.from('lacres_usados').insert({
-    tipo, numero,
-    numero_os: numeroOS || null,
-    tecnico: pacote?.tecnico || null,
-    data_uso: document.getElementById('usoData').value || new Date().toISOString().split('T')[0],
-  });
-
-  if (error) { alert('Erro ao registrar: ' + error.message); return; }
-
   document.getElementById('usoNumero').value = '';
-  document.getElementById('usoNumeroOS').value = '';
-  alert(`${tipo} ${formatarNumeroLacre(numero)} marcado como usado!`);
+  avisar(`${tipo} ${formatarNumeroLacre(numero)} marcado como usado${numeroOS ? ' na OS ' + numeroOS : ''}.`);
   await carregarUsados();
-  renderizarTabelaPacotes(todosPacotesCache);
+  renderizarTabelaPacotes(pacotesFiltrados());
+  mostrarUsadosNestaOS();
+  document.getElementById('usoNumero').focus();
 }
 
+function mostrarUsadosNestaOS() {
+  const numeroOS = document.getElementById('usoNumeroOS').value.trim();
+  const p = document.getElementById('usadosNestaOS');
+  if (!numeroOS) { p.textContent = ''; return; }
+  const lista = todosUsadosCache.filter(u => (u.numero_os || '') === numeroOS);
+  p.textContent = lista.length
+    ? `Já registrados na OS ${numeroOS}: ` + lista.map(u => `${u.tipo} ${formatarNumeroLacre(u.numero)}`).join(', ')
+    : `Nenhum lacre registrado na OS ${numeroOS} ainda.`;
+}
+document.getElementById('usoNumeroOS').addEventListener('input', mostrarUsadosNestaOS);
+
 async function carregarUsados() {
-  const { data } = await supabaseClient.from('lacres_usados').select('*').order('data_uso', { ascending: false });
-  todosUsadosCache = data || [];
+  todosUsadosCache = await buscarTudo(() => supabaseClient.from('lacres_usados').select('*').order('data_uso', { ascending: false }).order('id'));
 }
 
 function calcularFinal() {
   const inicial = parseNumeroLacre(document.getElementById('lacreInicial').value);
-  const quantidade = parseInt(document.getElementById('lacreQuantidade').value) || 0;
-  if (!isNaN(inicial) && quantidade > 0) {
-    document.getElementById('lacreFinal').value = formatarNumeroLacre(inicial + quantidade - 1);
-  } else {
-    document.getElementById('lacreFinal').value = '';
-  }
+  const quantidade = parseInt(document.getElementById('lacreQuantidade').value, 10) || 0;
+  document.getElementById('lacreFinal').value = (!isNaN(inicial) && quantidade > 0) ? formatarNumeroLacre(inicial + quantidade - 1) : '';
 }
 
 async function salvarPacote() {
   const tipo = document.getElementById('lacreTipo').value;
   const inicial = parseNumeroLacre(document.getElementById('lacreInicial').value);
-  const final = parseNumeroLacre(document.getElementById('lacreFinal').value);
+  const quantidade = parseInt(document.getElementById('lacreQuantidade').value, 10) || 0;
   const tecnico = document.getElementById('lacreTecnico').value.trim();
 
-  if (isNaN(inicial) || isNaN(final)) { alert('Preencha o número inicial e a quantidade do pacote.'); return; }
-  if (!tecnico) { alert('Preencha o nome do técnico.'); return; }
+  if (isNaN(inicial) || quantidade < 1) throw new Error('Preencha o número inicial e a quantidade do pacote.');
+  if (quantidade > 100000) throw new Error('Quantidade muito grande. Confira o que foi digitado.');
+  if (!tecnico) throw new Error('Preencha o nome do técnico.');
+  const final = inicial + quantidade - 1;
 
-  const conflito = todosPacotesCache.find(p =>
-    p.tipo === tipo && (inicial <= p.numero_final && final >= p.numero_inicial)
-  );
-  if (conflito) {
-    const confirmar = confirm(`Atenção: essa faixa já se sobrepõe com um pacote existente (${formatarNumeroLacre(conflito.numero_inicial)}-${formatarNumeroLacre(conflito.numero_final)}, técnico ${conflito.tecnico}). Quer salvar mesmo assim?`);
-    if (!confirmar) return;
-  }
+  const conflito = todosPacotesCache.find(p => p.tipo === tipo && (inicial <= Number(p.numero_final) && final >= Number(p.numero_inicial)));
+  if (conflito && !confirm(`Atenção: essa faixa se mistura com um pacote que já existe (${formatarNumeroLacre(conflito.numero_inicial)}-${formatarNumeroLacre(conflito.numero_final)}, técnico ${conflito.tecnico}). Quer salvar mesmo assim?`)) return;
 
-  const registro = {
-    tipo,
-    numero_inicial: inicial,
-    numero_final: final,
-    tecnico,
-    data_atribuicao: document.getElementById('lacreData').value || new Date().toISOString().split('T')[0],
+  await consultar(supabaseClient.from('lacres_pacotes').insert({
+    tipo, numero_inicial: inicial, numero_final: final, tecnico,
+    data_atribuicao: document.getElementById('lacreData').value || hoje(),
     observacoes: document.getElementById('lacreObservacoes').value,
-  };
+  }));
 
-  await supabaseClient.from('lacres_pacotes').insert(registro);
-
-  document.getElementById('lacreInicial').value = '';
-  document.getElementById('lacreFinal').value = '';
-  document.getElementById('lacreTecnico').value = '';
-  document.getElementById('lacreObservacoes').value = '';
-
-  carregarPacotes();
+  ['lacreInicial', 'lacreFinal', 'lacreTecnico', 'lacreObservacoes'].forEach(id => document.getElementById(id).value = '');
+  avisar(`Pacote ${formatarNumeroLacre(inicial)}–${formatarNumeroLacre(final)} salvo para ${tecnico}.`);
+  await carregarPacotes();
 }
 
 async function carregarPacotes() {
-  const { data } = await supabaseClient.from('lacres_pacotes').select('*').order('tipo').order('numero_inicial');
-  todosPacotesCache = data || [];
-  renderizarTabelaPacotes(todosPacotesCache);
-  atualizarListaTecnicos();
-}
-
-function atualizarListaTecnicos() {
+  todosPacotesCache = await buscarTudo(() => supabaseClient.from('lacres_pacotes').select('*').order('tipo').order('numero_inicial').order('id'));
+  renderizarTabelaPacotes(pacotesFiltrados());
   const nomes = [...new Set(todosPacotesCache.map(p => p.tecnico).filter(Boolean))].sort();
-  document.getElementById('listaTecnicos').innerHTML = nomes.map(n => `<option value="${n}">`).join('');
+  document.getElementById('listaTecnicos').innerHTML = nomes.map(n => `<option value="${esc(n)}">`).join('');
 }
 
 function renderizarTabelaPacotes(lista) {
   const tbody = document.getElementById('tabelaPacotes');
   tbody.innerHTML = '';
   lista.forEach(p => {
-    const usados = contarUsadosNoPacote(p);
-    const total = p.numero_final - p.numero_inicial + 1;
+    const usados = usadosDoPacote(p).length;
+    const total = Number(p.numero_final) - Number(p.numero_inicial) + 1;
     const restantes = total - usados;
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${p.tipo || 'Lacre'}</td><td>${formatarNumeroLacre(p.numero_inicial)} – ${formatarNumeroLacre(p.numero_final)}</td><td>${p.tecnico || '-'}</td>
+    tr.innerHTML = `<td>${esc(p.tipo || 'Lacre')}</td><td>${formatarNumeroLacre(p.numero_inicial)} – ${formatarNumeroLacre(p.numero_final)}</td><td>${esc(p.tecnico || '-')}</td>
       <td>${formatarData(p.data_atribuicao)}</td><td>${total}</td>
-      <td>${restantes}${restantes === 0 ? ' ✅ esgotado' : (restantes < total ? ` (${usados} usado${usados>1?'s':''})` : '')}</td>
-      <td><button class="secundario" onclick="verUsadosDoPacote('${p.id}')">Ver usados</button> <button class="perigo" onclick="excluirPacote('${p.id}')">Excluir</button></td>`;
+      <td>${restantes}${restantes <= 0 ? ' ✅ esgotado' : (usados > 0 ? ` (${usados} usado${usados > 1 ? 's' : ''})` : '')}</td>
+      <td class="botoes-linha"></td>`;
+    const celula = tr.lastElementChild;
+    const ver = document.createElement('button');
+    ver.className = 'secundario'; ver.textContent = 'Ver usados'; ver.style.marginRight = '6px';
+    ver.onclick = () => verUsadosDoPacote(p);
+    celula.appendChild(ver);
+    if (usuarioAtual.perfil === 'admin') {
+      const exc = document.createElement('button');
+      exc.className = 'perigo'; exc.textContent = 'Excluir';
+      exc.onclick = () => acao(exc, () => excluirPacote(p));
+      celula.appendChild(exc);
+    }
     tbody.appendChild(tr);
   });
   if (lista.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" class="vazio">Nenhum pacote cadastrado ainda</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="vazio">Nenhum pacote encontrado</td></tr>';
   }
 }
 
-function verUsadosDoPacote(pacoteId) {
-  const pacote = todosPacotesCache.find(p => p.id === pacoteId);
-  if (!pacote) return;
-  const usados = todosUsadosCache.filter(u =>
-    u.tipo === pacote.tipo && u.numero >= pacote.numero_inicial && u.numero <= pacote.numero_final
-  ).sort((a, b) => a.numero - b.numero);
+let pacoteNoModal = null;
 
-  if (usados.length === 0) {
-    alert('Nenhum número desse pacote foi usado ainda.');
-    return;
-  }
-  const lista = usados.map(u => `${formatarNumeroLacre(u.numero)} — OS ${u.numero_os || '(sem número)'} — ${formatarData(u.data_uso)}`).join('\n');
-  alert(`Usados no pacote ${formatarNumeroLacre(pacote.numero_inicial)}-${formatarNumeroLacre(pacote.numero_final)}:\n\n${lista}`);
+function verUsadosDoPacote(pacote) {
+  pacoteNoModal = pacote;
+  const usados = usadosDoPacote(pacote).sort((a, b) => Number(a.numero) - Number(b.numero));
+  document.getElementById('tituloUsados').textContent =
+    `Usados no pacote ${formatarNumeroLacre(pacote.numero_inicial)}–${formatarNumeroLacre(pacote.numero_final)}`;
+  const div = document.getElementById('listaUsados');
+  div.innerHTML = usados.length ? '' : '<p class="vazio">Nenhum número desse pacote foi usado ainda.</p>';
+  usados.forEach(u => {
+    const linha = document.createElement('div');
+    linha.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #e5e7eb;';
+    const texto = document.createElement('span');
+    texto.className = 'linha-ficha';
+    texto.style.marginBottom = '0';
+    texto.textContent = `${formatarNumeroLacre(u.numero)} — OS ${u.numero_os || '(sem número)'} — ${formatarData(u.data_uso)}`;
+    linha.appendChild(texto);
+    if (usuarioAtual.perfil === 'admin') {
+      const b = document.createElement('button');
+      b.className = 'secundario'; b.textContent = 'Desfazer';
+      b.style.cssText = 'padding:6px 12px;min-height:0;font-size:14px;';
+      b.onclick = () => acao(b, () => desfazerUso(u));
+      linha.appendChild(b);
+    }
+    div.appendChild(linha);
+  });
+  document.getElementById('modalUsados').style.display = 'block';
 }
 
-function filtrarPacotes() {
-  const termo = document.getElementById('buscaPacote').value.trim().toLowerCase();
-  if (!termo) { renderizarTabelaPacotes(todosPacotesCache); return; }
-  const filtrados = todosPacotesCache.filter(p =>
-    (p.tecnico || '').toLowerCase().includes(termo) ||
-    (p.tipo || '').toLowerCase().includes(termo) ||
-    String(p.numero_inicial).includes(termo) ||
-    String(p.numero_final).includes(termo)
+// Corrige um lacre registrado por engano (só administrador). O registro apagado fica guardado na lixeira.
+async function desfazerUso(u) {
+  if (!confirm(`Desfazer o registro do ${u.tipo} ${formatarNumeroLacre(u.numero)}${u.numero_os ? ' (OS ' + u.numero_os + ')' : ''}?\n\nUse isto só se o número foi digitado errado. Ele volta a ficar disponível.`)) return;
+  const apagados = await consultar(supabaseClient.from('lacres_usados').delete().eq('id', u.id).select('id'));
+  if (!apagados.length) throw new Error('Não foi possível desfazer esse registro.');
+  avisar(`${u.tipo} ${formatarNumeroLacre(u.numero)} voltou a ficar disponível.`);
+  await carregarUsados();
+  renderizarTabelaPacotes(pacotesFiltrados());
+  mostrarUsadosNestaOS();
+  document.getElementById('resultadoBuscaLacre').textContent = '';
+  document.getElementById('acoesBuscaLacre').innerHTML = '';
+  if (document.getElementById('modalUsados').style.display === 'block' && pacoteNoModal) verUsadosDoPacote(pacoteNoModal);
+}
+
+function pacotesFiltrados() {
+  const termo = semAcento(document.getElementById('buscaPacote').value.trim());
+  if (!termo) return todosPacotesCache;
+  const soDigitos = termo.replace(/\D/g, '');
+  return todosPacotesCache.filter(p =>
+    semAcento(p.tecnico).includes(termo) ||
+    semAcento(p.tipo).includes(termo) ||
+    (soDigitos && (String(p.numero_inicial).includes(soDigitos) || String(p.numero_final).includes(soDigitos) ||
+      (Number(soDigitos) >= Number(p.numero_inicial) && Number(soDigitos) <= Number(p.numero_final))))
   );
-  renderizarTabelaPacotes(filtrados);
 }
+function filtrarPacotes() { renderizarTabelaPacotes(pacotesFiltrados()); }
 
-async function excluirPacote(id) {
-  if (!confirm('Excluir esse pacote?')) return;
-  await supabaseClient.from('lacres_pacotes').delete().eq('id', id);
-  carregarPacotes();
+async function excluirPacote(pacote) {
+  const usados = usadosDoPacote(pacote).length;
+  if (!confirm(`Excluir o pacote ${formatarNumeroLacre(pacote.numero_inicial)}–${formatarNumeroLacre(pacote.numero_final)}?` +
+    (usados ? ` Ele tem ${usados} número(s) já usado(s); os registros de uso continuam guardados.` : ''))) return;
+  await consultar(supabaseClient.from('lacres_pacotes').delete().eq('id', pacote.id));
+  avisar('Pacote excluído.');
+  await carregarPacotes();
 }
 
 function buscarLacre() {
   const tipo = document.getElementById('buscaLacreTipo').value;
   const numero = parseNumeroLacre(document.getElementById('buscaLacreNumero').value);
   const resultado = document.getElementById('resultadoBuscaLacre');
-  if (isNaN(numero)) { resultado.textContent = 'Digite um número válido.'; resultado.style.color = '#dc2626'; return; }
+  if (isNaN(numero)) { resultado.textContent = 'Digite um número válido.'; resultado.style.color = '#b91c1c'; document.getElementById('acoesBuscaLacre').innerHTML = ''; return; }
 
-  const usado = todosUsadosCache.find(u => u.tipo === tipo && u.numero === numero);
+  const acoes = document.getElementById('acoesBuscaLacre');
+  acoes.innerHTML = '';
+  const usado = todosUsadosCache.find(u => u.tipo === tipo && Number(u.numero) === numero);
   if (usado) {
-    resultado.textContent = `❌ ${tipo} ${formatarNumeroLacre(numero)} JÁ FOI USADO — na OS ${usado.numero_os || '(sem número)'}, em ${formatarData(usado.data_uso)}${usado.tecnico ? ' pelo técnico ' + usado.tecnico : ''}.`;
-    resultado.style.color = '#dc2626';
+    resultado.textContent = '❌ ' + fraseJaUsado(tipo, numero, usado);
+    resultado.style.color = '#b91c1c';
+    if (usuarioAtual.perfil === 'admin') {
+      const b = document.createElement('button');
+      b.className = 'secundario'; b.textContent = 'Foi engano: desfazer este registro';
+      b.onclick = () => acao(b, () => desfazerUso(usado));
+      acoes.appendChild(b);
+    }
     return;
   }
-
-  const pacote = todosPacotesCache.find(p => p.tipo === tipo && numero >= p.numero_inicial && numero <= p.numero_final);
+  const pacote = todosPacotesCache.find(p => p.tipo === tipo && numero >= Number(p.numero_inicial) && numero <= Number(p.numero_final));
   if (pacote) {
-    resultado.textContent = `✅ Disponível. ${tipo} ${formatarNumeroLacre(numero)} pertence ao pacote ${formatarNumeroLacre(pacote.numero_inicial)}-${formatarNumeroLacre(pacote.numero_final)}, atribuído a ${pacote.tecnico} em ${formatarData(pacote.data_atribuicao)}.`;
+    resultado.textContent = `✅ Disponível. ${tipo} ${formatarNumeroLacre(numero)} é do pacote ${formatarNumeroLacre(pacote.numero_inicial)}–${formatarNumeroLacre(pacote.numero_final)}, que está com ${pacote.tecnico} desde ${formatarData(pacote.data_atribuicao)}.`;
     resultado.style.color = '#065f46';
   } else {
-    resultado.textContent = `Nenhum pacote de ${tipo} encontrado contendo o número ${formatarNumeroLacre(numero)}.`;
-    resultado.style.color = '#dc2626';
+    resultado.textContent = `Não usado, mas nenhum pacote de ${tipo} cadastrado contém o número ${formatarNumeroLacre(numero)}.`;
+    resultado.style.color = '#b91c1c';
   }
 }
 
 (async () => {
   await protegerPagina();
-  await carregarUsados();
-  await carregarPacotes();
+  document.getElementById('usoData').value = hoje();
+  document.getElementById('lacreData').value = hoje();
+  const params = new URLSearchParams(location.search);
+  if (params.get('os')) document.getElementById('usoNumeroOS').value = params.get('os');
+  if (params.get('voltar')) {
+    const btn = document.getElementById('btnVoltarOS');
+    btn.style.display = 'inline-block';
+    btn.onclick = () => location.href = 'os.html?id=' + encodeURIComponent(params.get('voltar'));
+  }
+  await acao(null, async () => {
+    await carregarUsados();
+    await carregarPacotes();
+    mostrarUsadosNestaOS();
+  });
+  if (params.get('os')) document.getElementById('usoNumero').focus();
 })();
 </script>
 </body>

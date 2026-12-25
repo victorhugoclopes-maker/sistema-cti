@@ -3,35 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Vendas</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/lib/supabase.js"></script>
+<script src="js/lib/xlsx.full.min.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html">Início</a>
-      <a href="clientes.html">Clientes</a>
-      <a href="os.html">Ordens de Serviço</a>
-      <a href="estoque.html">Estoque (Peças)</a>
-      <a href="estoque_balancas.html">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html" class="ativo">Vendas</a>
-      <a href="lacres.html">Lacres</a>
-      <a href="relatorios.html">Relatórios</a>
-      <a href="exportar.html">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
     <div class="card">
       <h2>Importar Vendas / Notas Fiscais de Planilha</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+      <p class="dica">
         Aceita .xlsx ou .csv. Reconhece colunas como <b>Nº Venda</b>, <b>Cliente</b>, <b>Empresa</b>, <b>Data</b>, <b>Valor</b>, <b>Nº NF</b>.
         Cliente e Empresa são vinculados automaticamente pelo nome, se já estiverem cadastrados.
       </p>
@@ -43,19 +31,19 @@
 
     <div class="card" id="previewImportVendasCard" style="display:none;">
       <h2>Confirme as vendas encontradas</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoImportVendas"></p>
+      <p class="dica" id="resumoImportVendas"></p>
       <table>
         <thead><tr><th>Nº Venda</th><th>Cliente</th><th>Valor</th><th>Nº NF</th></tr></thead>
         <tbody id="tabelaPreviewImportVendas"></tbody>
       </table>
       <div class="acoes">
-        <button onclick="confirmarImportVendas()">Importar todas</button>
+        <button onclick="acao(this, confirmarImportVendas)">Importar todas</button>
         <button class="secundario" onclick="document.getElementById('previewImportVendasCard').style.display='none'">Cancelar</button>
       </div>
     </div>
 
-    <div class="card">
-      <h2>Nova Venda</h2>
+    <div class="card" id="cardVenda">
+      <h2 id="tituloVenda">Nova Venda</h2>
       <input type="hidden" id="vendaId">
       <div class="form-grid">
         <div><label>Nº da Venda</label><input id="numeroVenda"></div>
@@ -72,7 +60,7 @@
       </div>
 
       <label style="margin-top:8px;">Itens vendidos</label>
-      <table style="margin-bottom:10px;">
+      <table class="itens" style="margin-bottom:10px;">
         <thead><tr><th>Item</th><th style="width:90px;">Qtd</th><th style="width:110px;">Valor unit.</th><th style="width:40px;"></th></tr></thead>
         <tbody id="tabelaItensVenda"></tbody>
       </table>
@@ -84,14 +72,14 @@
       <textarea id="observacoesVenda"></textarea>
 
       <div class="acoes">
-        <button onclick="salvarVenda()">Salvar Venda</button>
+        <button onclick="acao(this, salvarVenda)">Salvar Venda</button>
         <button class="secundario" onclick="limparFormVenda()">Limpar</button>
       </div>
     </div>
 
     <div class="card" id="resumoNFCard" style="display:none;">
       <h2>Resumo para emitir no Emissor do Sebrae</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;">Copie os dados abaixo e cole no site do Sebrae na hora de emitir a nota.</p>
+      <p class="dica">Copie os dados abaixo e cole no site do Sebrae na hora de emitir a nota.</p>
       <textarea id="resumoNFTexto" style="min-height:200px;font-family:monospace;" readonly></textarea>
       <div class="acoes">
         <button onclick="copiarResumo()">Copiar Resumo</button>
@@ -101,7 +89,7 @@
     <div class="card">
       <h2>Vendas Registradas</h2>
       <input type="text" id="buscaVenda" placeholder="🔍 Buscar por nº venda, cliente, empresa ou NF..." oninput="filtrarVendas()" style="margin-bottom:14px;">
-      <table>
+      <table class="lista">
         <thead><tr><th>Nº Venda</th><th>Empresa</th><th>Cliente</th><th>Data</th><th>Valor</th><th>Nº NF</th></tr></thead>
         <tbody id="tabelaVendas"></tbody>
       </table>
@@ -147,13 +135,13 @@ function converterDataPlanilhaVendas(valor) {
 
 async function processarPlanilhaVendas() {
   const input = document.getElementById('planilhaVendasInput');
-  if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
+  if (!input.files.length) { avisar('Selecione um arquivo primeiro.', 'alerta'); return; }
 
-  const { data: todosClientes } = await supabaseClient.from('clientes').select('id, nome');
+  const todosClientes = await buscarTudo(() => supabaseClient.from('clientes').select('id, nome').order('id'));
   clientesMapaNomesVendas = {};
   (todosClientes || []).forEach(c => { clientesMapaNomesVendas[c.nome.trim().toLowerCase()] = c.id; });
 
-  const { data: todasEmpresas } = await supabaseClient.from('empresas').select('id, nome');
+  const todasEmpresas = await consultar(supabaseClient.from('empresas').select('id, nome'));
   empresasMapaNomesVendas = {};
   (todasEmpresas || []).forEach(e => { empresasMapaNomesVendas[e.nome.trim().toLowerCase()] = e.id; });
 
@@ -197,7 +185,7 @@ async function processarPlanilhaVendas() {
 
       exibirPreviewImportVendas(semClienteVinculado);
     } catch (err) {
-      alert('Erro ao ler a planilha: ' + err.message);
+      avisar('Erro ao ler a planilha: ' + mensagemDeErro(err), 'erro');
     }
   };
   reader.readAsArrayBuffer(input.files[0]);
@@ -213,9 +201,9 @@ function exibirPreviewImportVendas(semClienteVinculado) {
 
   const tbody = document.getElementById('tabelaPreviewImportVendas');
   tbody.innerHTML = '';
-  vendasParaImportar.forEach(v => {
+  vendasParaImportar.slice(0, 300).forEach(v => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${v.numero_venda}</td><td>${v.cliente_nome_planilha || '-'}${!v.cliente_id && v.cliente_nome_planilha ? ' ⚠️' : ''}</td><td>R$ ${v.valor_total.toFixed(2)}</td><td>${v.numero_nf || '-'}</td>`;
+    tr.innerHTML = `<td>${esc(v.numero_venda)}</td><td>${esc(v.cliente_nome_planilha || '-')}${!v.cliente_id && v.cliente_nome_planilha ? ' ⚠️' : ''}</td><td>${moeda(v.valor_total)}</td><td>${esc(v.numero_nf || '-')}</td>`;
     tbody.appendChild(tr);
   });
 }
@@ -225,46 +213,44 @@ async function confirmarImportVendas() {
     const { cliente_nome_planilha, ...resto } = v;
     return resto;
   });
-  const { error } = await supabaseClient.from('vendas').insert(registros);
-  if (error) {
-    alert('Erro ao importar: ' + error.message);
-    return;
+  if (registros.length === 0) return;
+  for (let i = 0; i < registros.length; i += 500) {
+    await consultar(supabaseClient.from('vendas').insert(registros.slice(i, i + 500)));
   }
-  alert(`${registros.length} venda(s) importada(s) com sucesso!`);
+  avisar(`${registros.length} venda(s) importada(s) com sucesso!`);
   document.getElementById('previewImportVendasCard').style.display = 'none';
   document.getElementById('planilhaVendasInput').value = '';
   vendasParaImportar = [];
-  carregarVendas();
+  await carregarVendas();
 }
 
 let clientesCacheVendas = [];
 let empresasCacheVendas = [];
 
 async function carregarEmpresasSelectVendas() {
-  const { data } = await supabaseClient.from('empresas').select('id, nome, cnpj').order('nome');
-  empresasCacheVendas = data || [];
-  const select = document.getElementById('empresaSelect');
-  select.innerHTML = '<option value="">Selecione...</option>' +
-    empresasCacheVendas.map(e => `<option value="${e.id}">${e.nome}</option>`).join('');
+  empresasCacheVendas = await consultar(supabaseClient.from('empresas').select('id, nome, cnpj').order('nome'));
+  document.getElementById('empresaSelect').innerHTML = '<option value="">Selecione...</option>' +
+    empresasCacheVendas.map(e => `<option value="${esc(e.id)}">${esc(e.nome)}</option>`).join('');
 }
 
 async function carregarClientesSelectVendas() {
-  const { data } = await supabaseClient.from('clientes').select('id, nome').order('nome');
-  clientesCacheVendas = data || [];
-  const select = document.getElementById('clienteSelect');
-  select.innerHTML = '<option value="">Selecione...</option>' +
-    clientesCacheVendas.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+  clientesCacheVendas = await buscarTudo(() => supabaseClient.from('clientes').select('id, nome').order('nome').order('id'));
+  document.getElementById('clienteSelect').innerHTML = '<option value="">Selecione...</option>' +
+    clientesCacheVendas.map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
 }
 
 function adicionarLinhaItem(nome = '', quantidade = 1, valorUnitario = 0) {
   const tbody = document.getElementById('tabelaItensVenda');
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td><input type="text" class="item-nome" value="${nome}" placeholder="Nome do item" style="margin-bottom:0;"></td>
-    <td><input type="number" class="item-qtd" value="${quantidade}" min="0.01" step="0.01" style="margin-bottom:0;" onchange="calcularTotalVenda()"></td>
-    <td><input type="number" class="item-valor" value="${valorUnitario}" min="0" step="0.01" style="margin-bottom:0;" onchange="calcularTotalVenda()"></td>
-    <td><button type="button" class="perigo" onclick="this.closest('tr').remove(); calcularTotalVenda();">X</button></td>
+    <td><input type="text" class="item-nome" placeholder="Nome do item" aria-label="Nome do item" style="margin-bottom:0;" oninput="calcularTotalVenda()"></td>
+    <td><input type="number" class="item-qtd" min="0.01" step="0.01" inputmode="decimal" placeholder="Qtd" aria-label="Quantidade" style="margin-bottom:0;" oninput="calcularTotalVenda()"></td>
+    <td><input type="number" class="item-valor" min="0" step="0.01" inputmode="decimal" placeholder="Valor" aria-label="Valor unitário" style="margin-bottom:0;" oninput="calcularTotalVenda()"></td>
+    <td><button type="button" class="perigo" aria-label="Remover item" onclick="this.closest('tr').remove(); calcularTotalVenda();">X</button></td>
   `;
+  tr.querySelector('.item-nome').value = nome;
+  tr.querySelector('.item-qtd').value = quantidade;
+  tr.querySelector('.item-valor').value = valorUnitario;
   tbody.appendChild(tr);
 }
 
@@ -281,68 +267,45 @@ function coletarItensVenda() {
 }
 
 function calcularTotalVenda() {
-  const itens = coletarItensVenda();
-  const total = itens.reduce((soma, i) => soma + (i.quantidade * i.valorUnitario), 0);
-  document.getElementById('totalVenda').textContent = 'R$ ' + total.toFixed(2).replace('.', ',');
-  return total;
+  // contas em centavos, pra não dar diferença de arredondamento
+  const centavos = coletarItensVenda().reduce((soma, i) => soma + Math.round(i.quantidade * i.valorUnitario * 100), 0);
+  document.getElementById('totalVenda').textContent = moeda(centavos / 100);
+  return centavos / 100;
 }
 
-async function encontrarPecaPorNomeVenda(nome) {
-  const { data } = await supabaseClient.from('pecas').select('*').ilike('nome', nome).limit(1);
-  return data && data.length ? data[0] : null;
-}
-
+// A venda inteira (itens e baixa do estoque) é gravada de uma vez no banco.
 async function salvarVenda() {
-  const id = document.getElementById('vendaId').value;
+  const id = document.getElementById('vendaId').value || null;
   const itens = coletarItensVenda();
-  if (!document.getElementById('numeroVenda').value) { alert('Preencha o número da venda'); return; }
-  if (!document.getElementById('empresaSelect').value) { alert('Selecione a empresa emissora'); return; }
-  if (itens.length === 0) { alert('Adicione ao menos um item'); return; }
+  const numero = document.getElementById('numeroVenda').value.trim();
+  if (!numero) throw new Error('Preencha o número da venda.');
+  if (!document.getElementById('empresaSelect').value) throw new Error('Selecione a empresa emissora.');
+  if (itens.length === 0) throw new Error('Adicione ao menos um item (com nome e quantidade).');
 
-  const total = calcularTotalVenda();
   const clienteId = document.getElementById('clienteSelect').value || null;
-  const empresaId = document.getElementById('empresaSelect').value || null;
+  const empresaId = document.getElementById('empresaSelect').value;
   const registro = {
-    numero_venda: document.getElementById('numeroVenda').value,
+    numero_venda: numero,
     cliente_id: clienteId,
     empresa_id: empresaId,
-    data_venda: document.getElementById('dataVenda').value || new Date().toISOString().split('T')[0],
-    valor_total: total,
-    numero_nf: document.getElementById('numeroNF').value || null,
+    data_venda: document.getElementById('dataVenda').value || hoje(),
+    numero_nf: document.getElementById('numeroNF').value.trim(),
     observacoes: document.getElementById('observacoesVenda').value,
   };
 
-  let vendaIdFinal = id;
-  if (id) {
-    await supabaseClient.from('vendas').update(registro).eq('id', id);
-    await supabaseClient.from('vendas_itens').delete().eq('venda_id', id);
-  } else {
-    const { data: novaVenda } = await supabaseClient.from('vendas').insert(registro).select().single();
-    vendaIdFinal = novaVenda?.id;
-  }
-
-  for (const item of itens) {
-    const pecaCasada = await encontrarPecaPorNomeVenda(item.nome);
-    await supabaseClient.from('vendas_itens').insert({
-      venda_id: vendaIdFinal, peca_id: pecaCasada?.id || null,
-      nome_item: item.nome, quantidade: item.quantidade, valor_unitario: item.valorUnitario
-    });
-    // só desconta do estoque em venda NOVA, pra não descontar duas vezes numa edição
-    if (!id && pecaCasada) {
-      const novaQtd = (parseFloat(pecaCasada.quantidade) || 0) - item.quantidade;
-      await supabaseClient.from('pecas').update({ quantidade: novaQtd }).eq('id', pecaCasada.id);
-      await supabaseClient.from('movimentacoes_estoque').insert({
-        peca_id: pecaCasada.id, tipo: 'saida', quantidade: item.quantidade, motivo: `Venda ${registro.numero_venda}`
-      });
-    }
-  }
+  const resultado = await consultar(supabaseClient.rpc('salvar_venda', {
+    p_id: id, p_dados: registro,
+    p_itens: itens.map(i => ({ nome: i.nome, quantidade: i.quantidade, valor_unitario: i.valorUnitario })),
+  }));
+  avisar(`Venda ${numero} salva. Total: ${moeda(resultado.total)}.`);
+  (resultado.avisos || []).forEach(a => avisar(a, 'alerta'));
 
   const nomeCliente = clientesCacheVendas.find(c => c.id === clienteId)?.nome || '-';
   const empresa = empresasCacheVendas.find(e => e.id === empresaId);
-  exibirResumoNF(registro, itens, nomeCliente, total, empresa);
+  exibirResumoNF(registro, itens, nomeCliente, Number(resultado.total), empresa);
 
   limparFormVenda();
-  carregarVendas();
+  await carregarVendas();
 }
 
 function exibirResumoNF(registro, itens, nomeCliente, total, empresa) {
@@ -353,9 +316,9 @@ function exibirResumoNF(registro, itens, nomeCliente, total, empresa) {
     `Data: ${formatarData(registro.data_venda)}`,
     ``,
     `ITENS:`,
-    ...itens.map(i => `- ${i.nome} | Qtd: ${i.quantidade} | Valor unit: R$ ${i.valorUnitario.toFixed(2)} | Subtotal: R$ ${(i.quantidade*i.valorUnitario).toFixed(2)}`),
+    ...itens.map(i => `- ${i.nome} | Qtd: ${i.quantidade} | Valor unit: ${moeda(i.valorUnitario)} | Subtotal: ${moeda(Math.round(i.quantidade * i.valorUnitario * 100) / 100)}`),
     ``,
-    `TOTAL: R$ ${total.toFixed(2)}`,
+    `TOTAL: ${moeda(total)}`,
   ];
   document.getElementById('resumoNFCard').style.display = 'block';
   document.getElementById('resumoNFTexto').value = linhas.join('\n');
@@ -365,40 +328,47 @@ function copiarResumo() {
   const texto = document.getElementById('resumoNFTexto');
   texto.select();
   document.execCommand('copy');
-  alert('Resumo copiado! Agora é só colar no Emissor do Sebrae.');
+  avisar('Resumo copiado! Agora é só colar no Emissor do Sebrae.');
 }
 
 let todasVendasCache = [];
 
 async function carregarVendas() {
-  const { data } = await supabaseClient.from('vendas').select('*, clientes(nome), empresas(nome)').order('criado_em', { ascending: false });
-  todasVendasCache = data || [];
-  renderizarTabelaVendas(todasVendasCache);
+  todasVendasCache = await buscarTudo(() => supabaseClient.from('vendas').select('*, clientes(nome), empresas(nome)').order('criado_em', { ascending: false }).order('id'));
+  filtrarVendas();
 }
 
 function renderizarTabelaVendas(lista) {
   const tbody = document.getElementById('tabelaVendas');
   tbody.innerHTML = '';
-  lista.forEach(v => {
+  lista.slice(0, 300).forEach(v => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${v.numero_venda}</td><td>${v.empresas?.nome || '-'}</td><td>${v.clientes?.nome || '-'}</td><td>${formatarData(v.data_venda)}</td>
-      <td>R$ ${Number(v.valor_total).toFixed(2)}</td><td>${v.numero_nf || '-'}</td>`;
-    tr.onclick = () => abrirVenda(v);
+    tr.className = 'clicavel';
+    tr.tabIndex = 0;
+    tr.innerHTML = `<td>${esc(v.numero_venda)}</td><td>${esc(v.empresas?.nome || '-')}</td><td>${esc(v.clientes?.nome || '-')}</td><td>${formatarData(v.data_venda)}</td>
+      <td>${moeda(v.valor_total)}</td><td>${esc(v.numero_nf || '-')}</td>`;
+    tr.onclick = () => acao(null, () => abrirVenda(v));
+    tr.onkeydown = (ev) => { if (ev.key === 'Enter') tr.onclick(); };
     tbody.appendChild(tr);
   });
+  if (lista.length > 300) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="6" class="vazio">Mostrando 300 de ${lista.length}. Use a busca para achar as outras.</td>`;
+    tbody.appendChild(tr);
+  }
   if (lista.length === 0) {
     tbody.innerHTML = '<tr><td colspan="6" class="vazio">Nenhuma venda encontrada</td></tr>';
   }
 }
 
 function filtrarVendas() {
-  const termo = document.getElementById('buscaVenda').value.trim().toLowerCase();
+  const termo = semAcento(document.getElementById('buscaVenda').value.trim());
   if (!termo) { renderizarTabelaVendas(todasVendasCache); return; }
   const filtradas = todasVendasCache.filter(v =>
-    (v.numero_venda || '').toLowerCase().includes(termo) ||
-    (v.clientes?.nome || '').toLowerCase().includes(termo) ||
-    (v.empresas?.nome || '').toLowerCase().includes(termo) ||
-    (v.numero_nf || '').toLowerCase().includes(termo)
+    semAcento(v.numero_venda).includes(termo) ||
+    semAcento(v.clientes?.nome).includes(termo) ||
+    semAcento(v.empresas?.nome).includes(termo) ||
+    semAcento(v.numero_nf).includes(termo)
   );
   renderizarTabelaVendas(filtradas);
 }
@@ -412,14 +382,16 @@ async function abrirVenda(v) {
   document.getElementById('numeroNF').value = v.numero_nf || '';
   document.getElementById('observacoesVenda').value = v.observacoes || '';
 
-  const { data: itens } = await supabaseClient.from('vendas_itens').select('*').eq('venda_id', v.id);
+  const itens = await consultar(supabaseClient.from('vendas_itens').select('*').eq('venda_id', v.id).order('criado_em'));
   document.getElementById('tabelaItensVenda').innerHTML = '';
-  (itens || []).forEach(i => adicionarLinhaItem(i.nome_item, i.quantidade, i.valor_unitario));
+  itens.forEach(i => adicionarLinhaItem(i.nome_item, Number(i.quantidade), Number(i.valor_unitario) || 0));
   calcularTotalVenda();
-  window.scrollTo(0,0);
+  document.getElementById('tituloVenda').textContent = 'Editar venda ' + (v.numero_venda || '');
+  document.getElementById('cardVenda').scrollIntoView({ block: 'start' });
 }
 
 function limparFormVenda() {
+  document.getElementById('tituloVenda').textContent = 'Nova Venda';
   document.getElementById('vendaId').value = '';
   document.getElementById('numeroVenda').value = '';
   document.getElementById('empresaSelect').value = '';
@@ -432,10 +404,10 @@ function limparFormVenda() {
 }
 
 (async () => {
-  await protegerPagina();
-  await carregarEmpresasSelectVendas();
-  await carregarClientesSelectVendas();
-  await carregarVendas();
+  await protegerPaginaAdmin();
+  await acao(null, carregarEmpresasSelectVendas);
+  await acao(null, carregarClientesSelectVendas);
+  await acao(null, carregarVendas);
 })();
 </script>
 </body>

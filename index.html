@@ -3,45 +3,81 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Login</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/lib/supabase.js"></script>
 </head>
 <body>
   <div class="login-box">
     <h1>CTI Máquinas e Equipamentos</h1>
-    <div class="card">
-      <div id="erro" class="erro" style="display:none;"></div>
-      <label>E-mail</label>
-      <input type="email" id="email" placeholder="seu@email.com">
-      <label>Senha</label>
-      <input type="password" id="senha" placeholder="••••••••">
-      <button onclick="entrar()" style="width:100%;">Entrar</button>
-    </div>
+    <form class="card" id="formLogin" style="text-align:left;">
+      <div id="erro" class="erro" role="alert" style="display:none;"></div>
+      <label for="email">E-mail</label>
+      <input type="email" id="email" placeholder="seu@email.com" autocomplete="username" required>
+      <label for="senha">Senha</label>
+      <input type="password" id="senha" placeholder="••••••••" autocomplete="current-password" required>
+      <label class="marcar" for="mostrarSenha"><input type="checkbox" id="mostrarSenha"><span>Mostrar a senha</span></label>
+      <button type="submit" id="btnEntrar" style="width:100%;">Entrar</button>
+    </form>
   </div>
 
 <script src="js/config.js"></script>
 <script>
-async function entrar() {
-  const email = document.getElementById('email').value;
-  const senha = document.getElementById('senha').value;
+document.getElementById('mostrarSenha').addEventListener('change', (ev) => {
+  document.getElementById('senha').type = ev.target.checked ? 'text' : 'password';
+});
+
+function mostrarErro(texto) {
   const erroDiv = document.getElementById('erro');
-  erroDiv.style.display = 'none';
-
-  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: senha });
-
-  if (error) {
-    erroDiv.textContent = 'Login inválido: ' + error.message;
-    erroDiv.style.display = 'block';
-    return;
-  }
-  window.location.href = 'dashboard.html';
+  erroDiv.textContent = texto;
+  erroDiv.style.display = texto ? 'block' : 'none';
 }
 
-// se já estiver logado, pula direto
+// Depois do login, manda cada um pra sua tela (o perfil vem do banco, não do navegador)
+async function seguirParaOSistema(sessao) {
+  const perfil = await carregarPerfil(sessao);
+  if (!perfil) {
+    await supabaseClient.auth.signOut();
+    mostrarErro('Seu usuário existe, mas o acesso ainda não foi liberado pelo administrador.');
+    return;
+  }
+  location.replace(paginaInicial(perfil.perfil));
+}
+
+document.getElementById('formLogin').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  mostrarErro('');
+  const btn = document.getElementById('btnEntrar');
+  btn.disabled = true; btn.textContent = 'Entrando...';
+  try {
+    const email = document.getElementById('email').value.trim();
+    const senha = document.getElementById('senha').value;
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: senha });
+    if (error) {
+      mostrarErro(/invalid login/i.test(error.message) ? 'E-mail ou senha incorretos.' : mensagemDeErro(error));
+      return;
+    }
+    await seguirParaOSistema(data.session);
+  } catch (e) {
+    mostrarErro(mensagemDeErro(e));
+  } finally {
+    btn.disabled = false; btn.textContent = 'Entrar';
+  }
+});
+
+// se já estiver logado, pula direto pra tela certa
 (async () => {
-  const { data: { session } } = await supabaseClient.auth.getSession();
-  if (session) window.location.href = 'dashboard.html';
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session) await seguirParaOSistema(session);
+  } catch (e) {
+    mostrarErro(mensagemDeErro(e));
+  }
 })();
 </script>
 </body>

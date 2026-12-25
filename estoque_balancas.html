@@ -3,36 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Estoque de Balanças</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/lib/supabase.js"></script>
+<script src="js/lib/xlsx.full.min.js"></script>
 <script src="js/nfe.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html">Início</a>
-      <a href="clientes.html">Clientes</a>
-      <a href="os.html">Ordens de Serviço</a>
-      <a href="estoque.html">Estoque (Peças)</a>
-      <a href="estoque_balancas.html" class="ativo">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html">Vendas</a>
-      <a href="lacres.html">Lacres</a>
-      <a href="relatorios.html">Relatórios</a>
-      <a href="exportar.html">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
     <div class="card">
       <h2>Importar Nota Fiscal (entrada de balanças)</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+      <p class="dica">
         Selecione o arquivo XML da NF-e. O sistema lê os itens automaticamente — você confirma antes de dar entrada no estoque de balanças.
       </p>
       <input type="file" id="xmlInputBalancas" accept=".xml">
@@ -48,14 +36,14 @@
         <tbody id="tabelaPreviewBalancasNF"></tbody>
       </table>
       <div class="acoes">
-        <button onclick="confirmarImportacaoBalancasNF()">Confirmar entrada no estoque</button>
+        <button onclick="acao(this, confirmarImportacaoBalancasNF)">Confirmar entrada no estoque</button>
         <button class="secundario" onclick="document.getElementById('previewCardBalancasNF').style.display='none'">Cancelar</button>
       </div>
     </div>
 
     <div class="card">
       <h2>Importar Balanças de Planilha</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+      <p class="dica">
         Aceita .xlsx ou .csv. Reconhece colunas como <b>Modelo</b>, <b>Marca</b>, <b>Capacidade</b>, <b>Quantidade</b>, <b>Preço Custo/Venda</b>, <b>Código</b>.
         Se já existir uma balança com o mesmo modelo+marca, a quantidade é somada.
       </p>
@@ -67,7 +55,7 @@
 
     <div class="card" id="previewImportBalancasCard" style="display:none;">
       <h2>Confirme as balanças encontradas</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoImportBalancas"></p>
+      <p class="dica" id="resumoImportBalancas"></p>
       <table>
         <thead><tr><th>Modelo</th><th>Marca</th><th>Quantidade</th></tr></thead>
         <tbody id="tabelaPreviewImportBalancas"></tbody>
@@ -94,7 +82,7 @@
       <label>Observações</label>
       <textarea id="balancaObservacoes"></textarea>
       <div class="acoes">
-        <button onclick="salvarBalanca()">Salvar</button>
+        <button onclick="acao(this, salvarBalanca)">Salvar</button>
         <button class="secundario" onclick="limparFormBalanca()">Limpar</button>
       </div>
     </div>
@@ -102,7 +90,7 @@
     <div class="card">
       <h2>Balanças em Estoque</h2>
       <input type="text" id="buscaBalanca" placeholder="🔍 Buscar por modelo, marca ou código..." oninput="filtrarBalancas()" style="margin-bottom:14px;">
-      <table>
+      <table class="lista">
         <thead><tr><th>Código</th><th>Modelo</th><th>Marca</th><th>Qtd</th><th>Preço venda</th><th></th></tr></thead>
         <tbody id="tabelaBalancas"></tbody>
       </table>
@@ -119,7 +107,7 @@ let numeroNotaAtualBalancas = '';
 
 function processarXmlBalancas() {
   const input = document.getElementById('xmlInputBalancas');
-  if (!input.files.length) { alert('Selecione o arquivo XML primeiro'); return; }
+  if (!input.files.length) { avisar('Selecione o arquivo XML primeiro.', 'alerta'); return; }
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
@@ -128,7 +116,7 @@ function processarXmlBalancas() {
       numeroNotaAtualBalancas = resultado.numeroNota;
       exibirPreviewBalancasNF(resultado);
     } catch (err) {
-      alert('Erro ao ler o XML: ' + err.message);
+      avisar('Erro ao ler o XML: ' + mensagemDeErro(err), 'erro');
     }
   };
   reader.readAsText(input.files[0], 'UTF-8');
@@ -141,38 +129,48 @@ function exibirPreviewBalancasNF(resultado) {
   tbody.innerHTML = '';
   resultado.itens.forEach(item => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${item.codigo}</td><td>${item.nome}</td><td>${item.quantidade}</td><td>${item.unidade}</td><td>R$ ${item.valorUnitario.toFixed(2)}</td>`;
+    tr.innerHTML = `<td>${esc(item.codigo)}</td><td>${esc(item.nome)}</td><td>${Number(item.quantidade)}</td><td>${esc(item.unidade)}</td><td>${moeda(item.valorUnitario)}</td>`;
     tbody.appendChild(tr);
   });
 }
 
 async function confirmarImportacaoBalancasNF() {
+  if (itensImportadosBalancas.length === 0) return;
+  let feitos = 0;
+  try {
   for (const item of itensImportadosBalancas) {
     let existente = null;
     if (item.codigo) {
-      const { data } = await supabaseClient.from('balancas_estoque').select('*').eq('codigo', item.codigo).limit(1);
+      const data = await consultar(supabaseClient.from('balancas_estoque').select('*').eq('codigo', item.codigo).limit(1));
       if (data && data.length) existente = data[0];
     }
 
     if (existente) {
       const novaQtd = (parseFloat(existente.quantidade) || 0) + item.quantidade;
-      await supabaseClient.from('balancas_estoque').update({ quantidade: novaQtd, preco_custo: item.valorUnitario }).eq('id', existente.id);
+      await consultar(supabaseClient.from('balancas_estoque').update({ quantidade: novaQtd, preco_custo: item.valorUnitario }).eq('id', existente.id));
     } else {
-      await supabaseClient.from('balancas_estoque').insert({
+      await consultar(supabaseClient.from('balancas_estoque').insert({
         codigo: item.codigo, modelo: item.nome, quantidade: item.quantidade, preco_custo: item.valorUnitario
-      });
+      }));
     }
+    feitos++;
   }
-  alert('Estoque de balanças atualizado com sucesso!');
+  } catch (e) {
+    const total = itensImportadosBalancas.length;
+    itensImportadosBalancas = itensImportadosBalancas.slice(feitos); // o que já entrou não entra de novo se você confirmar outra vez
+    throw new Error(`Entraram ${feitos} de ${total} item(ns) e depois deu erro: ${mensagemDeErro(e)} Confirme de novo para lançar só os que faltaram.`);
+  }
+  itensImportadosBalancas = [];
+  avisar('Estoque de balanças atualizado com sucesso!');
   document.getElementById('previewCardBalancasNF').style.display = 'none';
   document.getElementById('xmlInputBalancas').value = '';
-  carregarBalancas();
+  await carregarBalancas();
 }
 
 let todasBalancasCache = [];
 
 async function carregarBalancas() {
-  const { data } = await supabaseClient.from('balancas_estoque').select('*').order('modelo');
+  const data = await consultar(supabaseClient.from('balancas_estoque').select('*').order('modelo'));
   todasBalancasCache = data || [];
   renderizarTabelaBalancas(todasBalancasCache);
 }
@@ -183,9 +181,9 @@ function renderizarTabelaBalancas(lista) {
   lista.forEach(b => {
     const tr = document.createElement('tr');
     const alerta = b.estoque_minimo > 0 && b.quantidade <= b.estoque_minimo;
-    tr.innerHTML = `<td>${b.codigo || '-'}</td><td>${b.modelo}${alerta ? ' ⚠️' : ''}</td><td>${b.marca || '-'}</td>
-      <td>${b.quantidade}</td><td>R$ ${b.preco_venda ? Number(b.preco_venda).toFixed(2) : '-'}</td>
-      <td><button class="secundario" onclick='editarBalanca(${JSON.stringify(b)})'>Editar</button></td>`;
+    tr.innerHTML = `<td>${esc(b.codigo || '-')}</td><td>${esc(b.modelo)}${alerta ? ' ⚠️' : ''}</td><td>${esc(b.marca || '-')}</td>
+      <td>${Number(b.quantidade) || 0}</td><td>${Number(b.preco_venda) > 0 ? moeda(b.preco_venda) : '-'}</td>
+      <td class="botoes-linha"><button class="secundario" onclick="editarBalanca(todasBalancasCache.find(x => x.id === '${esc(b.id)}'))">Editar</button></td>`;
     tbody.appendChild(tr);
   });
   if (lista.length === 0) {
@@ -194,12 +192,12 @@ function renderizarTabelaBalancas(lista) {
 }
 
 function filtrarBalancas() {
-  const termo = document.getElementById('buscaBalanca').value.trim().toLowerCase();
+  const termo = semAcento(document.getElementById('buscaBalanca').value.trim());
   if (!termo) { renderizarTabelaBalancas(todasBalancasCache); return; }
   const filtradas = todasBalancasCache.filter(b =>
-    (b.modelo || '').toLowerCase().includes(termo) ||
-    (b.marca || '').toLowerCase().includes(termo) ||
-    (b.codigo || '').toLowerCase().includes(termo)
+    semAcento(b.modelo).includes(termo) ||
+    semAcento(b.marca).includes(termo) ||
+    semAcento(b.codigo).includes(termo)
   );
   renderizarTabelaBalancas(filtradas);
 }
@@ -232,15 +230,16 @@ async function salvarBalanca() {
     preco_venda: parseFloat(document.getElementById('balancaPrecoVenda').value) || null,
     observacoes: document.getElementById('balancaObservacoes').value,
   };
-  if (!registro.modelo) { alert('Preencha o modelo da balança'); return; }
+  if (!registro.modelo) { avisar('Preencha o modelo da balança.', 'alerta'); return; }
 
   if (id) {
-    await supabaseClient.from('balancas_estoque').update(registro).eq('id', id);
+    await consultar(supabaseClient.from('balancas_estoque').update(registro).eq('id', id));
   } else {
-    await supabaseClient.from('balancas_estoque').insert(registro);
+    await consultar(supabaseClient.from('balancas_estoque').insert(registro));
   }
+  avisar(`Balança "${registro.modelo}" salva.`);
   limparFormBalanca();
-  carregarBalancas();
+  await carregarBalancas();
 }
 
 function limparFormBalanca() {
@@ -300,7 +299,7 @@ function localizarCabecalhoBalancas(workbook, sinonimos) {
 
 function processarPlanilhaBalancas() {
   const input = document.getElementById('planilhaBalancasInput');
-  if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
+  if (!input.files.length) { avisar('Selecione um arquivo primeiro.', 'alerta'); return; }
 
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -332,7 +331,7 @@ function processarPlanilhaBalancas() {
 
       exibirPreviewImportBalancas();
     } catch (err) {
-      alert('Erro ao ler a planilha: ' + err.message);
+      avisar('Erro ao ler a planilha: ' + mensagemDeErro(err), 'erro');
     }
   };
   reader.readAsArrayBuffer(input.files[0]);
@@ -345,7 +344,7 @@ function exibirPreviewImportBalancas() {
   tbody.innerHTML = '';
   balancasParaImportar.slice(0, 300).forEach(b => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${b.modelo}</td><td>${b.marca || '-'}</td><td>${b.quantidade}</td>`;
+    tr.innerHTML = `<td>${esc(b.modelo)}</td><td>${esc(b.marca || '-')}</td><td>${Number(b.quantidade)}</td>`;
     tbody.appendChild(tr);
   });
 }
@@ -356,7 +355,7 @@ async function confirmarImportBalancas(event) {
   btn.textContent = 'Importando...';
 
   try {
-    const { data: existentes } = await supabaseClient.from('balancas_estoque').select('id, modelo, marca, quantidade');
+    const existentes = await consultar(supabaseClient.from('balancas_estoque').select('id, modelo, marca, quantidade'));
     const mapaExistentes = {};
     (existentes || []).forEach(b => {
       const chave = `${b.modelo.trim().toLowerCase()}|${(b.marca || '').trim().toLowerCase()}`;
@@ -376,20 +375,19 @@ async function confirmarImportBalancas(event) {
     });
 
     if (novas.length > 0) {
-      const { error } = await supabaseClient.from('balancas_estoque').insert(novas);
-      if (error) throw error;
+      await consultar(supabaseClient.from('balancas_estoque').insert(novas));
     }
     for (const upd of atualizacoes) {
-      await supabaseClient.from('balancas_estoque').update({ quantidade: upd.quantidade }).eq('id', upd.id);
+      await consultar(supabaseClient.from('balancas_estoque').update({ quantidade: upd.quantidade }).eq('id', upd.id));
     }
 
-    alert(`${novas.length} balança(s) nova(s) criada(s), ${atualizacoes.length} atualizada(s) (quantidade somada).`);
+    avisar(`${novas.length} balança(s) nova(s) criada(s), ${atualizacoes.length} atualizada(s) (quantidade somada).`);
     document.getElementById('previewImportBalancasCard').style.display = 'none';
     document.getElementById('planilhaBalancasInput').value = '';
     balancasParaImportar = [];
     carregarBalancas();
   } catch (err) {
-    alert('Erro ao importar: ' + err.message);
+    avisar('Erro ao importar: ' + mensagemDeErro(err), 'erro');
   } finally {
     btn.disabled = false;
     btn.textContent = 'Importar todas';
@@ -397,8 +395,8 @@ async function confirmarImportBalancas(event) {
 }
 
 (async () => {
-  await protegerPagina();
-  carregarBalancas();
+  await protegerPaginaAdmin();
+  await acao(null, carregarBalancas);
 })();
 </script>
 </body>

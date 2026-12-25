@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<title>CTI Máquinas - Estoque do Carro</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="js/lib/supabase.js"></script>
+</head>
+<body>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
+
+  <div class="container">
+    <div class="card">
+      <h2>🚗 Peças no Carro</h2>
+      <p class="dica">
+        Mostra quanto você tem de cada peça no carro agora, comparado com a quantidade ideal. As que estão faltando aparecem primeiro, marcadas com ⚠️.
+      </p>
+      <input type="text" id="buscaPecaCarro" placeholder="🔍 Buscar peça..." oninput="filtrarPecasCarro()" style="margin-bottom:14px;">
+      <table class="lista">
+        <thead><tr><th>Peça</th><th>No carro</th><th>Ideal</th><th>Status</th></tr></thead>
+        <tbody id="tabelaPecasCarro"></tbody>
+      </table>
+    </div>
+  </div>
+
+<script src="js/config.js"></script>
+<script>
+let todasPecasCarroCache = [];
+
+async function carregarPecasCarro() {
+  const data = await buscarTudo(() => supabaseClient
+    .from('pecas')
+    .select('nome, quantidade_carro, estoque_ideal_carro')
+    .or('estoque_ideal_carro.gt.0,quantidade_carro.gt.0')
+    .order('nome').order('id'));
+
+  todasPecasCarroCache = data.sort((a, b) => {
+    const faltandoA = (Number(a.quantidade_carro) || 0) < (Number(a.estoque_ideal_carro) || 0);
+    const faltandoB = (Number(b.quantidade_carro) || 0) < (Number(b.estoque_ideal_carro) || 0);
+    if (faltandoA !== faltandoB) return faltandoA ? -1 : 1; // faltando primeiro
+    return (a.nome || '').localeCompare(b.nome || '');
+  });
+  filtrarPecasCarro();
+}
+
+function renderizarTabelaPecasCarro(lista) {
+  const tbody = document.getElementById('tabelaPecasCarro');
+  tbody.innerHTML = '';
+  lista.forEach(p => {
+    const atual = Number(p.quantidade_carro) || 0;
+    const ideal = Number(p.estoque_ideal_carro) || 0;
+    const faltando = atual < ideal;
+    const tr = document.createElement('tr');
+    if (faltando) tr.style.background = '#fef2f2';
+    tr.innerHTML = `<td>${esc(p.nome)}</td><td>${atual}</td><td>${ideal || '-'}</td>
+      <td>${faltando ? '⚠️ Faltando' : '✅ Completo'}</td>`;
+    tbody.appendChild(tr);
+  });
+  if (lista.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" class="vazio">Nenhuma peça no carro ou com meta de carro cadastrada</td></tr>';
+  }
+}
+
+function filtrarPecasCarro() {
+  const termo = semAcento(document.getElementById('buscaPecaCarro').value.trim());
+  renderizarTabelaPecasCarro(termo ? todasPecasCarroCache.filter(p => semAcento(p.nome).includes(termo)) : todasPecasCarroCache);
+}
+
+(async () => {
+  await protegerPagina();
+  await acao(null, carregarPecasCarro);
+})();
+</script>
+</body>
+</html>

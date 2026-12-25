@@ -3,105 +3,65 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Ordens de Serviço</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/lib/supabase.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html">Início</a>
-      <a href="clientes.html">Clientes</a>
-      <a href="os.html" class="ativo">Ordens de Serviço</a>
-      <a href="estoque.html">Estoque (Peças)</a>
-      <a href="estoque_balancas.html">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html">Vendas</a>
-      <a href="lacres.html">Lacres</a>
-      <a href="relatorios.html">Relatórios</a>
-      <a href="exportar.html">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
-    <div class="card">
-      <h2>Importar Ordens de Serviço de Planilha</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
-        Aceita .xlsx ou .csv. Reconhece colunas como <b>Nº OS</b>, <b>Cliente</b>, <b>Orçamento</b>, <b>Valor</b>, <b>Status</b>, <b>Data Entrada/Saída</b>, <b>Defeito</b>, <b>Causa</b>, <b>Peças/Serviço</b>, <b>Técnico</b>, <b>Produto/Marca/Nº Série</b>.
-        O cliente é vinculado automaticamente se o nome bater com um cliente já cadastrado, e os equipamentos (pelo Nº de Série) são criados automaticamente se ainda não existirem.
-      </p>
-      <input type="file" id="planilhaOSInput" accept=".xlsx,.xls,.csv">
-      <div class="acoes">
-        <button onclick="processarPlanilhaOS()">Ler Planilha</button>
+    <div class="card aviso-rascunho" id="cardRascunho" style="display:none;">
+      <p style="font-size:16px;margin-bottom:10px;">📝 <b>Você começou uma OS e não salvou.</b> <span id="textoRascunho"></span></p>
+      <div class="acoes" style="margin-top:0;">
+        <button onclick="acaoForm(this, continuarRascunho)">Continuar essa OS</button>
+        <button class="secundario" onclick="descartarRascunho()">Descartar</button>
       </div>
     </div>
 
-    <div class="card" id="previewImportOSCard" style="display:none;">
-      <h2>Confirme as OS encontradas</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoImportOS"></p>
-      <table>
-        <thead><tr><th>Nº OS</th><th>Cliente</th><th>Status</th><th>Valor</th></tr></thead>
-        <tbody id="tabelaPreviewImportOS"></tbody>
-      </table>
-      <div class="acoes">
-        <button onclick="confirmarImportOS(event)">Importar todas</button>
-        <button class="secundario" onclick="document.getElementById('previewImportOSCard').style.display='none'">Cancelar</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Importar Orçamentos de Planilha</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
-        Aceita .xlsx ou .csv com colunas de itens (Item 1 Descrição/Valor, Item 2..., até Item 8), além de Nº Orç, Cliente, CNPJ, Produto/Marca/Série, Defeito, Técnico, TOTAL e <b>Nº OS Ref.</b>
-        Quando o "Nº OS Ref." bater com uma OS já existente, os itens são adicionados nela. Quando não bater, uma nova OS é criada.
-      </p>
-      <input type="file" id="planilhaOrcamentoInput" accept=".xlsx,.xls,.csv">
-      <div class="acoes">
-        <button onclick="processarPlanilhaOrcamento()">Ler Planilha</button>
-      </div>
-    </div>
-
-    <div class="card" id="previewImportOrcamentoCard" style="display:none;">
-      <h2>Confirme os orçamentos encontrados</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoImportOrcamento"></p>
-      <table>
-        <thead><tr><th>Nº Orç</th><th>Vínculo com OS</th><th>Cliente</th><th>Total</th></tr></thead>
-        <tbody id="tabelaPreviewImportOrcamento"></tbody>
-      </table>
-      <div class="acoes">
-        <button onclick="confirmarImportOrcamento(event)">Importar todos</button>
-        <button class="secundario" onclick="document.getElementById('previewImportOrcamentoCard').style.display='none'">Cancelar</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2 id="tituloForm">Nova Ordem de Serviço</h2>
+    <div class="card carregando" id="cardForm" inert>
+      <h2 id="tituloForm">Carregando...</h2>
       <input type="hidden" id="osId">
       <div class="form-grid">
-        <div><label>Nº da OS</label><input id="numeroOS"></div>
-        <div><label>Orçamento (igual ao Nº OS)</label><input id="orcamento"></div>
+        <div><label for="numeroOS">Nº da OS</label><input id="numeroOS" inputmode="numeric" autocomplete="off"></div>
+        <div><label for="orcamento">Orçamento (igual ao Nº OS)</label><input id="orcamento" autocomplete="off"></div>
         <div>
-          <label>Cliente</label>
-          <select id="clienteSelect" onchange="carregarEquipamentosDoCliente()"><option value="">Selecione...</option></select>
+          <label for="clienteBusca">Cliente</label>
+          <div class="campo-busca">
+            <input id="clienteBusca" placeholder="Digite nome, telefone ou nº de série..." autocomplete="off">
+            <input type="hidden" id="clienteId">
+            <div id="sugestoesCliente" class="caixa-sugestoes" style="display:none;"></div>
+          </div>
+          <p class="dica" id="clienteInfo" style="margin:-6px 0 10px;"></p>
         </div>
         <div>
-          <label>Equipamento</label>
-          <select id="equipamentoSelect"><option value="">Selecione o cliente primeiro</option></select>
+          <label for="equipamentoSelect">Equipamento</label>
+          <select id="equipamentoSelect"><option value="">Escolha o cliente primeiro</option></select>
+          <p class="dica" style="margin:-6px 0 10px;">
+            <a href="clientes.html?novo=1">＋ Cliente novo</a>
+            <span id="linkEquipamento" style="display:none;"> · <a href="#" id="linkEquipamentoA">＋ Equipamento deste cliente</a></span>
+          </p>
         </div>
         <div>
-          <label>Status</label>
+          <label for="status">Status</label>
           <select id="status">
             <option value="aberta">Aberta</option>
             <option value="em_andamento">Em andamento</option>
             <option value="concluida">Concluída</option>
           </select>
         </div>
-        <div><label>Mão de obra (R$)</label><input type="number" id="maoDeObra" min="0" step="0.01" value="0" onchange="calcularOrcamento()"></div>
+        <div><label for="dataAbertura">Data de entrada</label><input type="date" id="dataAbertura"></div>
+        <div>
+          <label for="tecnico">Técnico responsável</label>
+          <input id="tecnico" list="listaTecnicos" placeholder="Quem vai fazer (ou fez) o serviço" autocomplete="off">
+          <datalist id="listaTecnicos"></datalist>
+        </div>
+        <div><label for="maoDeObra">Mão de obra (R$)</label><input type="number" id="maoDeObra" min="0" step="0.01" value="0" inputmode="decimal" oninput="calcularOrcamento()"></div>
       </div>
       <label style="margin-top:8px;">Preenchimento rápido</label>
       <div class="acoes" style="margin-bottom:10px;">
@@ -112,15 +72,19 @@
         <button type="button" class="secundario" onclick="preencherRapido('preventiva')">🧹 Manutenção preventiva</button>
         <button type="button" class="secundario" onclick="preencherRapido('visita')">🚗 Visita sem reparo</button>
       </div>
-      <label>Descrição do defeito <button type="button" class="secundario" onclick="abrirGerenciadorFrases()" style="font-size:11px;padding:3px 8px;margin-left:6px;">⚙️ Gerenciar frases prontas</button></label>
+      <label class="marcar" for="calibracao">
+        <input type="checkbox" id="calibracao">
+        <span>Foi feita calibração nesta OS <span class="dica" style="margin:0;">(ao concluir, a próxima revisão do equipamento fica marcada para daqui a 1 ano)</span></span>
+      </label>
+      <label for="descricaoDefeito">Descrição do defeito <button type="button" class="secundario so-admin" onclick="abrirGerenciadorFrases()" style="font-size:11px;padding:3px 8px;margin-left:6px;min-height:0;">⚙️ Gerenciar frases prontas</button></label>
       <div style="position:relative;">
         <textarea id="descricaoDefeito" oninput="mostrarSugestoes('descricaoDefeito', 'defeito')" onblur="setTimeout(() => esconderSugestoes('sugestoesDefeito'), 200)"></textarea>
         <div id="sugestoesDefeito" class="caixa-sugestoes" style="display:none;"></div>
       </div>
-      <label>Causa</label>
+      <label for="causa">Causa</label>
       <input id="causa" list="listaCausas" placeholder="Ex: célula de carga, placa eletrônica, fonte, display...">
       <datalist id="listaCausas"></datalist>
-      <label>Serviço realizado</label>
+      <label for="servicoRealizado">Serviço realizado</label>
       <div style="position:relative;">
         <textarea id="servicoRealizado" oninput="mostrarSugestoes('servicoRealizado', 'servico')" onblur="setTimeout(() => esconderSugestoes('sugestoesServico'), 200)"></textarea>
         <div id="sugestoesServico" class="caixa-sugestoes" style="display:none;"></div>
@@ -128,55 +92,124 @@
       <button type="button" class="secundario" onclick="preencherServicoAutomatico()" style="margin-bottom:10px;">✏️ Preencher automaticamente com base nas peças</button>
 
       <label style="margin-top:8px;">Peças utilizadas</label>
-      <p style="font-size:12px;color:#6b7280;margin-bottom:8px;">
-        Digite o nome livremente. Se bater com uma peça do estoque, o preço é preenchido sozinho (pode ajustar se precisar) e o valor total é calculado automaticamente.
+      <p class="dica" style="margin-bottom:8px;">
+        Digite o nome livremente. Se for igual ao de uma peça do estoque, o preço é preenchido sozinho (pode ajustar) e a peça sai do estoque do carro quando você salvar.
       </p>
-      <table style="margin-bottom:10px;">
+      <table class="itens" style="margin-bottom:10px;">
         <thead><tr><th>Peça</th><th style="width:80px;">Qtd</th><th style="width:100px;">Valor unit.</th><th style="width:40px;"></th></tr></thead>
         <tbody id="tabelaPecasUsadas"></tbody>
       </table>
+      <datalist id="listaPecas"></datalist>
       <button type="button" class="secundario" onclick="adicionarLinhaPeca()">+ Adicionar peça</button>
 
       <p style="margin-top:14px;font-size:14px;color:#374151;">
         Peças: <span id="totalPecas">R$ 0,00</span> &nbsp;+&nbsp; Mão de obra: <span id="totalMaoDeObra">R$ 0,00</span>
       </p>
       <p style="font-weight:bold;font-size:18px;">Orçamento total: <span id="totalOrcamento">R$ 0,00</span></p>
+      <p class="dica" id="avisoValorAntigo" style="display:none;margin-top:4px;"></p>
+
+      <p id="lacresDaOS" style="display:none;font-size:15px;margin-top:10px;"></p>
+      <p id="ultimaAlteracao" class="dica" style="display:none;margin:6px 0 0;"></p>
 
       <div class="acoes" style="margin-top:16px;">
-        <button onclick="salvarOS()">Salvar</button>
-        <button class="secundario" onclick="limparForm()">Limpar</button>
-        <button class="secundario" id="btnImprimir" onclick="imprimirOSAtual()" style="display:none;">🖨️ Imprimir OS</button>
-        <button class="secundario" id="btnOrcamento" onclick="gerarOrcamentoAtual()" style="display:none;">💰 Gerar Orçamento</button>
+        <button id="btnSalvar" onclick="acaoForm(this, salvarOS)">Salvar</button>
+        <button class="secundario" id="btnNova" onclick="acaoForm(this, limparParaNovaOS)">Nova OS (limpar)</button>
+        <button class="secundario" id="btnImprimir" onclick="acaoForm(this, () => salvarEAbrir('imprimir_os.html'))" style="display:none;">🖨️ Imprimir OS</button>
+        <button class="secundario" id="btnOrcamento" onclick="acaoForm(this, () => salvarEAbrir('orcamento.html'))" style="display:none;">💰 Gerar Orçamento</button>
+        <button class="secundario" id="btnLacre" onclick="acaoForm(this, () => salvarEAbrir('lacres.html'))" style="display:none;">🔒 Registrar lacre</button>
+        <button class="perigo so-admin" id="btnExcluir" onclick="acaoForm(this, excluirOS)" style="display:none;">Excluir OS</button>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardLista">
       <h2>Ordens de Serviço</h2>
-      <input type="text" id="buscaOS" placeholder="🔍 Buscar por nº OS, cliente ou status..." oninput="filtrarOS()" style="margin-bottom:14px;">
-      <table>
+      <div class="form-grid">
+        <div><input type="search" id="buscaOS" placeholder="🔍 Nº da OS, cliente ou nº de série..." aria-label="Buscar OS" autocomplete="off"></div>
+        <div>
+          <select id="filtroStatus" aria-label="Filtrar por status">
+            <option value="">Todos os status</option>
+            <option value="pendentes">Em aberto (abertas e em andamento)</option>
+            <option value="aberta">Abertas</option>
+            <option value="em_andamento">Em andamento</option>
+            <option value="concluida">Concluídas</option>
+          </select>
+        </div>
+      </div>
+      <p class="dica" id="resumoLista"></p>
+      <table class="lista">
         <thead><tr><th>Nº OS</th><th>Cliente</th><th>Status</th><th>Data</th></tr></thead>
-        <tbody id="tabelaOS"></tbody>
+        <tbody id="tabelaOS"><tr><td colspan="4" class="vazio">Carregando...</td></tr></tbody>
       </table>
+      <div class="acoes"><button class="secundario" id="btnMaisOS" style="display:none;" onclick="acao(this, () => carregarOS(false))">Mostrar mais</button></div>
     </div>
+
+    <details class="card so-admin">
+      <summary>Importar Ordens de Serviço de planilha</summary>
+      <p class="dica">
+        Aceita .xlsx ou .csv. Reconhece colunas como <b>Nº OS</b>, <b>Cliente</b>, <b>Orçamento</b>, <b>Valor</b>, <b>Status</b>, <b>Data Entrada/Saída</b>, <b>Defeito</b>, <b>Causa</b>, <b>Peças/Serviço</b>, <b>Técnico</b>, <b>Produto/Marca/Nº Série</b>.
+        O cliente é vinculado automaticamente se o nome bater com um cliente já cadastrado, e os equipamentos (pelo Nº de Série) são criados automaticamente se ainda não existirem.
+      </p>
+      <input type="file" id="planilhaOSInput" accept=".xlsx,.xls,.csv">
+      <div class="acoes">
+        <button onclick="processarPlanilhaOS()">Ler Planilha</button>
+      </div>
+      <div id="previewImportOSCard" style="display:none;margin-top:16px;">
+        <h2>Confirme as OS encontradas</h2>
+        <p class="dica" id="resumoImportOS"></p>
+        <table>
+          <thead><tr><th>Nº OS</th><th>Cliente</th><th>Status</th><th>Valor</th></tr></thead>
+          <tbody id="tabelaPreviewImportOS"></tbody>
+        </table>
+        <div class="acoes">
+          <button onclick="confirmarImportOS(event)">Importar todas</button>
+          <button class="secundario" onclick="document.getElementById('previewImportOSCard').style.display='none'">Cancelar</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="card so-admin">
+      <summary>Importar Orçamentos de planilha</summary>
+      <p class="dica">
+        Aceita .xlsx ou .csv com colunas de itens (Item 1 Descrição/Valor, Item 2..., até Item 8), além de Nº Orç, Cliente, CNPJ, Produto/Marca/Série, Defeito, Técnico, TOTAL e <b>Nº OS Ref.</b>
+        Quando o "Nº OS Ref." bater com uma OS já existente, os itens são adicionados nela (a OS em si não é alterada). Quando não bater, uma nova OS é criada.
+        Importar a mesma planilha duas vezes repete os itens.
+      </p>
+      <input type="file" id="planilhaOrcamentoInput" accept=".xlsx,.xls,.csv">
+      <div class="acoes">
+        <button onclick="processarPlanilhaOrcamento()">Ler Planilha</button>
+      </div>
+      <div id="previewImportOrcamentoCard" style="display:none;margin-top:16px;">
+        <h2>Confirme os orçamentos encontrados</h2>
+        <p class="dica" id="resumoImportOrcamento"></p>
+        <table>
+          <thead><tr><th>Nº Orç</th><th>Vínculo com OS</th><th>Cliente</th><th>Total</th></tr></thead>
+          <tbody id="tabelaPreviewImportOrcamento"></tbody>
+        </table>
+        <div class="acoes">
+          <button onclick="confirmarImportOrcamento(event)">Importar todos</button>
+          <button class="secundario" onclick="document.getElementById('previewImportOrcamentoCard').style.display='none'">Cancelar</button>
+        </div>
+      </div>
+    </details>
   </div>
 
-<div id="modalFrases" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:100;">
-  <div style="background:white;max-width:600px;margin:40px auto;padding:20px;border-radius:8px;max-height:80vh;overflow-y:auto;">
+<div id="modalFrases" class="modal-fundo">
+  <div class="modal-caixa">
     <h2>Gerenciar Frases Prontas</h2>
-    <p style="font-size:13px;color:#6b7280;margin-bottom:14px;">Cadastre frases que aparecem como sugestão enquanto você digita nos campos de Causa, Descrição do Defeito e Serviço Realizado.</p>
+    <p class="dica">Cadastre frases que aparecem como sugestão enquanto você digita nos campos de Causa, Descrição do Defeito e Serviço Realizado.</p>
 
     <div class="form-grid">
       <div>
-        <label>Campo</label>
+        <label for="novaFraseCampo">Campo</label>
         <select id="novaFraseCampo">
           <option value="causa">Causa</option>
           <option value="defeito">Descrição do Defeito</option>
           <option value="servico">Serviço Realizado</option>
         </select>
       </div>
-      <div><label>Texto da frase</label><input id="novaFraseTexto" placeholder="Digite a frase pronta"></div>
+      <div><label for="novaFraseTexto">Texto da frase</label><input id="novaFraseTexto" placeholder="Digite a frase pronta"></div>
     </div>
-    <div class="acoes"><button onclick="salvarNovaFrase()">+ Adicionar Frase</button></div>
+    <div class="acoes"><button onclick="acao(this, salvarNovaFrase)">+ Adicionar Frase</button></div>
 
     <h2 style="margin-top:20px;">Frases cadastradas</h2>
     <div id="listaFrasesCadastradas"></div>
@@ -232,14 +265,17 @@ function preencherRapido(tipo) {
   document.getElementById('causa').value = preset.causa;
   document.getElementById('descricaoDefeito').value = preset.defeito;
   if (preset.servico) document.getElementById('servicoRealizado').value = preset.servico;
+  if (tipo === 'calibracao') document.getElementById('calibracao').checked = true;
+  marcarMudanca();
   if (preset.peca) {
-    adicionarLinhaPeca(preset.peca, 1, 0);
-    const linhas = document.querySelectorAll('#tabelaPecasUsadas tr');
-    const ultimaLinha = linhas[linhas.length - 1];
-    if (ultimaLinha) buscarPrecoPeca(ultimaLinha.querySelector('.peca-nome'));
+    const linha = adicionarLinhaPeca(preset.peca, 1, 0);
+    buscarPrecoPeca(linha.querySelector('.peca-nome'));
   }
 }
 
+// ============================================
+// IMPORTAÇÃO DE PLANILHAS (só administrador)
+// ============================================
 let osParaImportar = [];
 let clientesMapaNomes = {}; // nome em minúsculo -> id
 let equipamentosMapaSerie = {}; // "clienteId|numeroSerie" -> id
@@ -303,13 +339,14 @@ function converterDataPlanilha(valor) {
 
 async function processarPlanilhaOS() {
   const input = document.getElementById('planilhaOSInput');
-  if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
+  if (!input.files.length) { avisar('Selecione um arquivo primeiro.', 'alerta'); return; }
+  await carregarBiblioteca('js/lib/xlsx.full.min.js');
 
-  const { data: todosClientes } = await supabaseClient.from('clientes').select('id, nome');
+  const todosClientes = await buscarTudo(() => supabaseClient.from('clientes').select('id, nome').order('id'));
   clientesMapaNomes = {};
   (todosClientes || []).forEach(c => { clientesMapaNomes[c.nome.trim().toLowerCase()] = c.id; });
 
-  const { data: todosEquipamentos } = await supabaseClient.from('equipamentos').select('id, cliente_id, numero_serie');
+  const todosEquipamentos = await buscarTudo(() => supabaseClient.from('equipamentos').select('id, cliente_id, numero_serie').order('id'));
   equipamentosMapaSerie = {};
   (todosEquipamentos || []).forEach(e => {
     if (e.numero_serie) equipamentosMapaSerie[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id;
@@ -382,7 +419,7 @@ async function processarPlanilhaOS() {
 
       exibirPreviewImportOS(semClienteVinculado, equipamentosNovos);
     } catch (err) {
-      alert('Erro ao ler a planilha: ' + err.message);
+      avisar('Erro ao ler a planilha: ' + mensagemDeErro(err), 'erro');
     }
   };
   reader.readAsArrayBuffer(input.files[0]);
@@ -401,7 +438,7 @@ function exibirPreviewImportOS(semClienteVinculado, equipamentosNovos) {
   tbody.innerHTML = '';
   osParaImportar.slice(0, 500).forEach(os => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${os.numero_os}</td><td>${os.cliente_nome_planilha || '-'}${!os.cliente_id && os.cliente_nome_planilha ? ' ⚠️' : ''}</td><td>${os.status}</td><td>R$ ${os.valor.toFixed(2)}</td>`;
+    tr.innerHTML = `<td>${esc(os.numero_os)}</td><td>${esc(os.cliente_nome_planilha || '-')}${!os.cliente_id && os.cliente_nome_planilha ? ' ⚠️' : ''}</td><td>${esc(nomeStatus(os.status))}</td><td>${moeda(os.valor)}</td>`;
     tbody.appendChild(tr);
   });
   if (osParaImportar.length > 500) {
@@ -429,14 +466,15 @@ async function confirmarImportOS(event) {
 
     const mapaChaveParaId = {};
     if (equipamentosParaCriar.length > 0) {
-      const { data: criados, error: erroEquip } = await supabaseClient
-        .from('equipamentos')
-        .insert(equipamentosParaCriar.map(e => e.dados))
-        .select('id, cliente_id, numero_serie');
-      if (erroEquip) throw erroEquip;
-      criados.forEach(e => {
-        mapaChaveParaId[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id;
-      });
+      for (let i = 0; i < equipamentosParaCriar.length; i += 500) {
+        const criados = await consultar(supabaseClient
+          .from('equipamentos')
+          .insert(equipamentosParaCriar.slice(i, i + 500).map(e => e.dados))
+          .select('id, cliente_id, numero_serie'));
+        criados.forEach(e => {
+          mapaChaveParaId[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id;
+        });
+      }
     }
 
     // 2. Monta os registros finais de OS, já com equipamento_id resolvido
@@ -452,17 +490,16 @@ async function confirmarImportOS(event) {
     const TAMANHO_LOTE = 500;
     for (let i = 0; i < registros.length; i += TAMANHO_LOTE) {
       const lote = registros.slice(i, i + TAMANHO_LOTE);
-      const { error } = await supabaseClient.from('ordens_servico').insert(lote);
-      if (error) throw error;
+      await consultar(supabaseClient.from('ordens_servico').insert(lote));
     }
 
-    alert(`${registros.length} OS importada(s) com sucesso! ${equipamentosParaCriar.length} equipamento(s) novo(s) criado(s).`);
+    avisar(`${registros.length} OS importada(s) com sucesso! ${equipamentosParaCriar.length} equipamento(s) novo(s) criado(s).`);
     document.getElementById('previewImportOSCard').style.display = 'none';
     document.getElementById('planilhaOSInput').value = '';
     osParaImportar = [];
-    carregarOS();
+    carregarOS(true);
   } catch (err) {
-    alert('Erro ao importar: ' + err.message);
+    avisar('Erro ao importar: ' + mensagemDeErro(err), 'erro');
   } finally {
     btn.disabled = false;
     btn.textContent = 'Importar todas';
@@ -510,13 +547,15 @@ function identificarColunaOrcamento(cabecalho) {
 
 async function processarPlanilhaOrcamento() {
   const input = document.getElementById('planilhaOrcamentoInput');
-  if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
+  if (!input.files.length) { avisar('Selecione um arquivo primeiro.', 'alerta'); return; }
+  await carregarBiblioteca('js/lib/xlsx.full.min.js');
 
-  const { data: todosClientes } = await supabaseClient.from('clientes').select('id, nome, empresa');
+  const todosClientes = await buscarTudo(() => supabaseClient.from('clientes').select('id, nome, empresa, cnpj').order('id'));
   const mapaNomes = {};
   const mapaCNPJ = {};
   (todosClientes || []).forEach(c => {
     mapaNomes[c.nome.trim().toLowerCase()] = c.id;
+    if (soDigitos(c.cnpj).length === 14) mapaCNPJ[soDigitos(c.cnpj)] = c.id;
     const digitos = (c.empresa || '').match(/\d[\d.\-\/]{12,}\d/g);
     if (digitos) {
       digitos.forEach(d => {
@@ -526,11 +565,11 @@ async function processarPlanilhaOrcamento() {
     }
   });
 
-  const { data: todasOS } = await supabaseClient.from('ordens_servico').select('id, numero_os, cliente_id, equipamento_id');
+  const todasOS = await buscarTudo(() => supabaseClient.from('ordens_servico').select('id, numero_os, cliente_id, equipamento_id').order('id'));
   const mapaOSPorNumero = {};
   (todasOS || []).forEach(os => { mapaOSPorNumero[os.numero_os.trim()] = os; });
 
-  const { data: todosEquipamentos } = await supabaseClient.from('equipamentos').select('id, cliente_id, numero_serie');
+  const todosEquipamentos = await buscarTudo(() => supabaseClient.from('equipamentos').select('id, cliente_id, numero_serie').order('id'));
   const mapaEquipSerie = {};
   (todosEquipamentos || []).forEach(e => {
     if (e.numero_serie) mapaEquipSerie[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id;
@@ -621,7 +660,7 @@ async function processarPlanilhaOrcamento() {
 
       exibirPreviewImportOrcamento(vinculadas, novas, semCliente);
     } catch (err) {
-      alert('Erro ao ler a planilha: ' + err.message);
+      avisar('Erro ao ler a planilha: ' + mensagemDeErro(err), 'erro');
     }
   };
   reader.readAsArrayBuffer(input.files[0]);
@@ -636,8 +675,8 @@ function exibirPreviewImportOrcamento(vinculadas, novas, semCliente) {
   tbody.innerHTML = '';
   orcamentosParaImportar.slice(0, 500).forEach(o => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${o.orcamento}</td><td>${o.ja_existe ? '🔗 OS ' + o.numero_os : '🆕 nova'}</td>
-      <td>${o.cliente_nome_planilha || '-'}</td><td>R$ ${o.valor.toFixed(2)}</td>`;
+    tr.innerHTML = `<td>${esc(o.orcamento)}</td><td>${o.ja_existe ? '🔗 OS ' + esc(o.numero_os) : '🆕 nova'}</td>
+      <td>${esc(o.cliente_nome_planilha || '-')}</td><td>${moeda(o.valor)}</td>`;
     tbody.appendChild(tr);
   });
   if (orcamentosParaImportar.length > 500) {
@@ -664,16 +703,19 @@ async function confirmarImportOrcamento(event) {
     });
     const mapaChaveParaId = {};
     if (equipamentosParaCriar.length > 0) {
-      const { data: criados, error: erroEquip } = await supabaseClient
-        .from('equipamentos').insert(equipamentosParaCriar).select('id, cliente_id, numero_serie');
-      if (erroEquip) throw erroEquip;
-      criados.forEach(e => { mapaChaveParaId[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id; });
+      for (let i = 0; i < equipamentosParaCriar.length; i += 500) {
+        const criados = await consultar(supabaseClient
+          .from('equipamentos').insert(equipamentosParaCriar.slice(i, i + 500)).select('id, cliente_id, numero_serie'));
+        criados.forEach(e => { mapaChaveParaId[`${e.cliente_id}|${e.numero_serie.trim().toLowerCase()}`] = e.id; });
+      }
     }
 
     // 2. Monta os registros de OS (upsert por numero_os — atualiza se já existe, cria se não existe)
     // Pra cada numero_os, mantém o maior valor/dados mais completos entre múltiplos orçamentos do mesmo número
     const osPorNumero = {};
+    const idsPorNumeroOS = {};
     orcamentosParaImportar.forEach(o => {
+      if (o.ja_existe) { idsPorNumeroOS[o.numero_os] = o.os_id_existente; return; } // não mexe na OS que já existe
       const equipId = o.equipamento_id || (o.equipamento_chave ? mapaChaveParaId[o.equipamento_chave] : null);
       const existente = osPorNumero[o.numero_os];
       const registro = {
@@ -693,15 +735,13 @@ async function confirmarImportOrcamento(event) {
 
     const registrosOS = Object.values(osPorNumero);
     const TAMANHO_LOTE = 500;
-    const idsPorNumeroOS = {};
 
     for (let i = 0; i < registrosOS.length; i += TAMANHO_LOTE) {
       const lote = registrosOS.slice(i, i + TAMANHO_LOTE);
-      const { data: resultado, error } = await supabaseClient
+      const resultado = await consultar(supabaseClient
         .from('ordens_servico')
         .upsert(lote, { onConflict: 'numero_os' })
-        .select('id, numero_os');
-      if (error) throw error;
+        .select('id, numero_os'));
       resultado.forEach(r => { idsPorNumeroOS[r.numero_os] = r.id; });
     }
 
@@ -717,80 +757,140 @@ async function confirmarImportOrcamento(event) {
 
     for (let i = 0; i < itensParaInserir.length; i += TAMANHO_LOTE) {
       const lote = itensParaInserir.slice(i, i + TAMANHO_LOTE);
-      const { error } = await supabaseClient.from('os_pecas').insert(lote);
-      if (error) throw error;
+      await consultar(supabaseClient.from('os_pecas').insert(lote));
     }
 
-    alert(`${registrosOS.length} OS processada(s) (criadas ou atualizadas), ${itensParaInserir.length} item(ns) de orçamento importado(s), ${equipamentosParaCriar.length} equipamento(s) novo(s) criado(s).`);
+    avisar(`${registrosOS.length} OS nova(s) criada(s), ${itensParaInserir.length} item(ns) de orçamento importado(s), ${equipamentosParaCriar.length} equipamento(s) novo(s) criado(s).`);
     document.getElementById('previewImportOrcamentoCard').style.display = 'none';
     document.getElementById('planilhaOrcamentoInput').value = '';
     orcamentosParaImportar = [];
-    carregarOS();
+    carregarOS(true);
   } catch (err) {
-    alert('Erro ao importar: ' + err.message);
+    avisar('Erro ao importar: ' + mensagemDeErro(err), 'erro');
   } finally {
     btn.disabled = false;
     btn.textContent = 'Importar todos';
   }
 }
 
-let clientesCache = [];
-let equipamentosCache = [];
+// ============================================
+// CLIENTE E EQUIPAMENTO
+// ============================================
+let temporizadorCliente = null;
+let pedidoCliente = 0;
+let nomeClienteEscolhido = '';
 
-async function carregarClientesSelect() {
-  const { data } = await supabaseClient.from('clientes').select('id, nome').order('nome');
-  clientesCache = data || [];
-  const select = document.getElementById('clienteSelect');
-  select.innerHTML = '<option value="">Selecione...</option>' +
-    clientesCache.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+function esconderSugestoesCliente() {
+  document.getElementById('sugestoesCliente').style.display = 'none';
 }
 
-async function carregarEquipamentosDoCliente() {
-  const clienteId = document.getElementById('clienteSelect').value;
-  const select = document.getElementById('equipamentoSelect');
-  if (!clienteId) {
-    select.innerHTML = '<option value="">Selecione o cliente primeiro</option>';
+document.getElementById('clienteBusca').addEventListener('input', () => {
+  const campo = document.getElementById('clienteBusca');
+  // mexeu no texto depois de escolher: o cliente deixa de estar escolhido
+  if (document.getElementById('clienteId').value && campo.value !== nomeClienteEscolhido) {
+    definirCliente(null, campo.value);
+  }
+  clearTimeout(temporizadorCliente);
+  const termo = campo.value.trim();
+  if (termo.length < 2) { esconderSugestoesCliente(); return; }
+  temporizadorCliente = setTimeout(() => procurarClientes(termo), 250);
+});
+document.getElementById('clienteBusca').addEventListener('blur', () => setTimeout(esconderSugestoesCliente, 250));
+
+async function procurarClientes(termo) {
+  const meuPedido = ++pedidoCliente;
+  const caixa = document.getElementById('sugestoesCliente');
+  let lista;
+  try {
+    lista = await consultar(supabaseClient.rpc('buscar_clientes', { p_termo: termo, p_limite: 8, p_pular: 0 }));
+  } catch (e) {
+    avisar(mensagemDeErro(e), 'erro');
     return;
   }
-  const { data } = await supabaseClient.from('equipamentos').select('id, tipo, modelo, numero_serie').eq('cliente_id', clienteId);
-  equipamentosCache = data || [];
-  select.innerHTML = '<option value="">Selecione...</option>' +
-    equipamentosCache.map(e => `<option value="${e.id}">${e.tipo || ''} ${e.modelo || ''} (${e.numero_serie || 's/n'})</option>`).join('');
+  if (meuPedido !== pedidoCliente) return; // chegou uma resposta antiga: ignora
+  caixa.innerHTML = '';
+  if (lista.length === 0) {
+    caixa.innerHTML = '<div class="item-sugestao">Nenhum cliente encontrado. Use "＋ Cliente novo" abaixo.</div>';
+  }
+  lista.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'item-sugestao';
+    div.innerHTML = `<b>${esc(c.nome)}</b><br><span style="color:#6b7280;font-size:12px;">${esc([c.telefone, c.empresa].filter(Boolean).join(' · ') || 'sem telefone')}</span>`;
+    div.onmousedown = (ev) => { ev.preventDefault(); acaoForm(null, async () => { await escolherCliente(c.id, c.nome); marcarMudanca(); }); };
+    caixa.appendChild(div);
+  });
+  caixa.style.display = 'block';
 }
 
+function definirCliente(id, nome) {
+  document.getElementById('clienteId').value = id || '';
+  nomeClienteEscolhido = id ? nome : '';
+  const link = document.getElementById('linkEquipamento');
+  link.style.display = id ? 'inline' : 'none';
+  if (id) document.getElementById('linkEquipamentoA').href = 'clientes.html?id=' + encodeURIComponent(id);
+  if (!id) document.getElementById('equipamentoSelect').innerHTML = '<option value="">Escolha o cliente primeiro</option>';
+}
+
+async function escolherCliente(id, nome, equipamentoId) {
+  document.getElementById('clienteBusca').value = nome || '';
+  definirCliente(id, nome);
+  document.getElementById('clienteInfo').textContent = '';
+  esconderSugestoesCliente();
+  await carregarEquipamentosDoCliente(equipamentoId);
+}
+
+async function carregarEquipamentosDoCliente(equipamentoId) {
+  const clienteId = document.getElementById('clienteId').value;
+  const select = document.getElementById('equipamentoSelect');
+  if (!clienteId) {
+    select.innerHTML = '<option value="">Escolha o cliente primeiro</option>';
+    return;
+  }
+  const lista = await consultar(supabaseClient.from('equipamentos')
+    .select('id, tipo, marca, modelo, numero_serie').eq('cliente_id', clienteId).order('criado_em'));
+  select.innerHTML = '<option value="">' + (lista.length ? 'Selecione...' : 'Cliente sem equipamento cadastrado') + '</option>' +
+    lista.map(e => `<option value="${esc(e.id)}">${esc([e.tipo, e.marca, e.modelo].filter(Boolean).join(' ') || 'Equipamento')} (${esc(e.numero_serie || 's/n')})</option>`).join('');
+  if (equipamentoId) select.value = equipamentoId;
+  else if (lista.length === 1 && !document.getElementById('osId').value) select.value = lista[0].id;
+}
+
+// ============================================
+// FRASES PRONTAS
+// ============================================
 let frasesCache = { causa: [], defeito: [], servico: [] };
 
 async function carregarFrasesRapidas() {
-  const { data } = await supabaseClient.from('frases_rapidas').select('*').order('texto');
+  const data = await consultar(supabaseClient.from('frases_rapidas').select('*').order('texto'));
   frasesCache = { causa: [], defeito: [], servico: [] };
   (data || []).forEach(f => {
     if (frasesCache[f.campo]) frasesCache[f.campo].push(f);
   });
-
-  // popula o datalist de causa (autocomplete nativo do navegador)
-  const datalist = document.getElementById('listaCausas');
-  datalist.innerHTML = frasesCache.causa.map(f => `<option value="${f.texto}">`).join('');
+  document.getElementById('listaCausas').innerHTML = frasesCache.causa.map(f => `<option value="${esc(f.texto)}">`).join('');
 }
 
 const MAPA_CAIXA_SUGESTAO = { defeito: 'sugestoesDefeito', servico: 'sugestoesServico' };
 
 function mostrarSugestoes(idCampo, tipoCampo) {
   const valor = document.getElementById(idCampo).value.trim().toLowerCase();
-  const caixaId = MAPA_CAIXA_SUGESTAO[tipoCampo];
-  const caixa = document.getElementById(caixaId);
-
+  const caixa = document.getElementById(MAPA_CAIXA_SUGESTAO[tipoCampo]);
   if (!valor) { caixa.style.display = 'none'; return; }
 
   const opcoes = (frasesCache[tipoCampo] || []).filter(f => f.texto.toLowerCase().includes(valor)).slice(0, 6);
   if (opcoes.length === 0) { caixa.style.display = 'none'; return; }
 
-  caixa.innerHTML = opcoes.map(f => `<div class="item-sugestao" onclick="usarSugestao('${idCampo}', '${caixaId}', ${JSON.stringify(f.texto).replace(/"/g, '&quot;')})">${f.texto}</div>`).join('');
+  caixa.innerHTML = '';
+  opcoes.forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'item-sugestao';
+    div.textContent = f.texto;
+    div.onmousedown = (ev) => {
+      ev.preventDefault();
+      document.getElementById(idCampo).value = f.texto;
+      caixa.style.display = 'none';
+    };
+    caixa.appendChild(div);
+  });
   caixa.style.display = 'block';
-}
-
-function usarSugestao(idCampo, caixaId, texto) {
-  document.getElementById(idCampo).value = texto;
-  document.getElementById(caixaId).style.display = 'none';
 }
 
 function esconderSugestoes(caixaId) {
@@ -816,8 +916,16 @@ function renderizarListaFrases() {
 
     frasesCache[campo].forEach(f => {
       const div = document.createElement('div');
-      div.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#f9fafb;border-radius:4px;margin-bottom:4px;font-size:13px;';
-      div.innerHTML = `<span>${f.texto}</span><button class="perigo" style="padding:2px 8px;font-size:11px;" onclick="excluirFrase('${f.id}')">X</button>`;
+      div.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;background:#f9fafb;border-radius:4px;margin-bottom:4px;font-size:13px;';
+      const span = document.createElement('span');
+      span.textContent = f.texto;
+      const btn = document.createElement('button');
+      btn.className = 'perigo';
+      btn.style.cssText = 'padding:2px 10px;font-size:12px;';
+      btn.textContent = 'X';
+      btn.setAttribute('aria-label', 'Excluir frase');
+      btn.onclick = () => acao(btn, () => excluirFrase(f.id));
+      div.append(span, btn);
       container.appendChild(div);
     });
   });
@@ -830,256 +938,533 @@ function renderizarListaFrases() {
 async function salvarNovaFrase() {
   const campo = document.getElementById('novaFraseCampo').value;
   const texto = document.getElementById('novaFraseTexto').value.trim();
-  if (!texto) { alert('Digite o texto da frase.'); return; }
-
-  await supabaseClient.from('frases_rapidas').insert({ campo, texto });
+  if (!texto) throw new Error('Digite o texto da frase.');
+  await consultar(supabaseClient.from('frases_rapidas').insert({ campo, texto }));
   document.getElementById('novaFraseTexto').value = '';
   await carregarFrasesRapidas();
   renderizarListaFrases();
 }
 
 async function excluirFrase(id) {
-  await supabaseClient.from('frases_rapidas').delete().eq('id', id);
+  await consultar(supabaseClient.from('frases_rapidas').delete().eq('id', id));
   await carregarFrasesRapidas();
   renderizarListaFrases();
 }
 
-let todasOSCache = [];
+// ============================================
+// LISTA DE OS (busca no banco, 50 por vez)
+// ============================================
+const OS_POR_PAGINA = 20;
+let osMostradas = 0;
+let pedidoLista = 0;
 
-async function carregarOS() {
-  const { data } = await supabaseClient
-    .from('ordens_servico')
-    .select('*, clientes(nome)')
-    .order('criado_em', { ascending: false });
-  todasOSCache = data || [];
-  renderizarTabelaOS(todasOSCache);
-}
+async function carregarOS(doInicio = true) {
+  const meuPedido = ++pedidoLista;
+  if (doInicio) osMostradas = 0;
+  const lista = await consultar(supabaseClient.rpc('buscar_os', {
+    p_termo: document.getElementById('buscaOS').value.trim(),
+    p_status: document.getElementById('filtroStatus').value,
+    p_limite: OS_POR_PAGINA,
+    p_pular: osMostradas,
+  }));
+  if (meuPedido !== pedidoLista) return;
 
-function renderizarTabelaOS(lista) {
   const tbody = document.getElementById('tabelaOS');
-  tbody.innerHTML = '';
+  if (doInicio) tbody.innerHTML = '';
   lista.forEach(os => {
     const tr = document.createElement('tr');
-    const nomeCliente = os.clientes?.nome || (os.cliente_nome_texto ? `${os.cliente_nome_texto} ⚠️` : '-');
-    tr.innerHTML = `<td>${os.numero_os}</td><td>${nomeCliente}</td>
-      <td><span class="badge ${os.status}">${os.status.replace('_',' ')}</span></td>
+    tr.className = 'clicavel';
+    tr.tabIndex = 0;
+    const nomeCliente = os.cliente_nome ? esc(os.cliente_nome) : (os.cliente_nome_texto ? esc(os.cliente_nome_texto) + ' ⚠️' : '-');
+    tr.innerHTML = `<td>${esc(os.numero_os)}</td><td>${nomeCliente}</td>
+      <td><span class="badge ${esc(os.status)}">${esc(nomeStatus(os.status))}</span></td>
       <td>${formatarData(os.data_abertura)}</td>`;
-    tr.onclick = () => abrirOS(os);
+    const abrir = () => { if (podeTrocarDeOS()) acaoForm(null, () => abrirOS(os.id)); };
+    tr.onclick = abrir;
+    tr.onkeydown = (ev) => { if (ev.key === 'Enter') abrir(); };
     tbody.appendChild(tr);
   });
-  if (lista.length === 0) {
+  osMostradas += lista.length;
+  const total = lista.length ? Number(lista[0].total) : (doInicio ? 0 : osMostradas);
+  if (osMostradas === 0) {
     tbody.innerHTML = '<tr><td colspan="4" class="vazio">Nenhuma OS encontrada</td></tr>';
+  }
+  document.getElementById('resumoLista').textContent = total ? `Mostrando ${osMostradas} de ${total} OS. ⚠️ = cliente veio de planilha e não está vinculado a um cadastro.` : '';
+  document.getElementById('btnMaisOS').style.display = osMostradas < total ? 'inline-block' : 'none';
+}
+
+let temporizadorBusca = null;
+document.getElementById('buscaOS').addEventListener('input', () => {
+  clearTimeout(temporizadorBusca);
+  temporizadorBusca = setTimeout(() => acao(null, () => carregarOS(true)), 300);
+});
+document.getElementById('filtroStatus').addEventListener('change', () => acao(null, () => carregarOS(true)));
+
+// ============================================
+// FORMULÁRIO DA OS
+// ============================================
+// Uma ação de cada vez no formulário: enquanto está salvando ou abrindo uma OS,
+// os outros botões esperam (evita misturar duas OS se a pessoa clicar rápido).
+let formOcupado = false;
+async function acaoForm(botao, funcao) {
+  if (formOcupado) return false;
+  formOcupado = true;
+  document.getElementById('cardForm').classList.add('ocupado');
+  try {
+    return await acao(botao, funcao);
+  } finally {
+    formOcupado = false;
+    document.getElementById('cardForm').classList.remove('ocupado');
   }
 }
 
-function filtrarOS() {
-  const termo = document.getElementById('buscaOS').value.trim().toLowerCase();
-  if (!termo) { renderizarTabelaOS(todasOSCache); return; }
-  const filtradas = todasOSCache.filter(os =>
-    (os.numero_os || '').toLowerCase().includes(termo) ||
-    (os.clientes?.nome || '').toLowerCase().includes(termo) ||
-    (os.cliente_nome_texto || '').toLowerCase().includes(termo) ||
-    (os.status || '').toLowerCase().includes(termo)
-  );
-  renderizarTabelaOS(filtradas);
+let valorGravado = 0;   // valor que já estava salvo na OS aberta
+let numeroAnterior = '';
+let versaoOS = null;    // "carimbo" da última gravação da OS aberta (para não salvar por cima do que outra pessoa mudou)
+let formSujo = false;   // tem mudança na tela que ainda não foi salva?
+
+// Chamado sempre que a pessoa mexe em algum campo do formulário
+function marcarMudanca() {
+  formSujo = true;
+  if (!document.getElementById('osId').value) {
+    document.getElementById('cardRascunho').style.display = 'none'; // começou outra OS: vale a nova
+    agendarRascunho();
+  }
+}
+document.getElementById('cardForm').addEventListener('input', marcarMudanca);
+document.getElementById('cardForm').addEventListener('change', marcarMudanca);
+
+// Saindo da página com uma OS já existente alterada e não salva: o navegador pergunta antes.
+// (OS nova não precisa: o rascunho fica guardado sozinho.)
+window.addEventListener('beforeunload', (ev) => {
+  if (formSujo && document.getElementById('osId').value) { ev.preventDefault(); ev.returnValue = ''; }
+});
+
+function podeTrocarDeOS() {
+  if (!formSujo || !document.getElementById('osId').value) return true;
+  return confirm('Você mudou esta OS e ainda não salvou. Se continuar, as mudanças serão perdidas. Continuar mesmo assim?');
 }
 
-async function abrirOS(os) {
-  document.getElementById('tituloForm').textContent = 'Editar OS';
+async function abrirOS(id) {
+  const linhas = await consultar(supabaseClient.from('ordens_servico').select('*, clientes(id, nome)').eq('id', id).limit(1));
+  const os = linhas[0];
+  if (!os) throw new Error('Essa OS não existe mais.');
+
+  limparCampos();
+  versaoOS = os.atualizado_em || null;
+  document.getElementById('tecnico').value = os.tecnico || '';
+  document.getElementById('calibracao').checked = !!os.calibracao;
+  document.getElementById('tituloForm').textContent = 'Editar OS ' + (os.numero_os || '');
   document.getElementById('osId').value = os.id;
   document.getElementById('numeroOS').value = os.numero_os || '';
+  numeroAnterior = os.numero_os || '';
   document.getElementById('orcamento').value = os.orcamento || '';
   document.getElementById('status').value = os.status || 'aberta';
+  document.getElementById('dataAbertura').value = os.data_abertura || '';
   document.getElementById('descricaoDefeito').value = os.descricao_defeito || '';
   document.getElementById('causa').value = os.causa || '';
   document.getElementById('servicoRealizado').value = os.servico_realizado || '';
-  document.getElementById('clienteSelect').value = os.cliente_id || '';
-  await carregarEquipamentosDoCliente();
-  document.getElementById('equipamentoSelect').value = os.equipamento_id || '';
+  document.getElementById('maoDeObra').value = Number(os.mao_de_obra) || 0;
 
-  const { data: pecasUsadas } = await supabaseClient.from('os_pecas').select('*').eq('os_id', os.id);
-  document.getElementById('tabelaPecasUsadas').innerHTML = '';
-  (pecasUsadas || []).forEach(p => adicionarLinhaPeca(p.nome_peca, p.quantidade, p.valor_unitario || 0));
+  if (os.clientes) {
+    await escolherCliente(os.clientes.id, os.clientes.nome, os.equipamento_id);
+  } else {
+    definirCliente(null, '');
+    document.getElementById('clienteBusca').value = '';
+    document.getElementById('clienteInfo').textContent = os.cliente_nome_texto
+      ? `Nome na planilha: "${os.cliente_nome_texto}" (sem cadastro vinculado). Procure o cliente acima para vincular.` : '';
+  }
 
-  document.getElementById('maoDeObra').value = os.mao_de_obra || 0;
+  const pecasUsadas = await consultar(supabaseClient.from('os_pecas').select('*').eq('os_id', os.id).order('criado_em'));
+  pecasUsadas.forEach(p => adicionarLinhaPeca(p.nome_peca, p.quantidade, p.valor_unitario || 0));
+
+  valorGravado = Number(os.valor) || 0;
   calcularOrcamento();
-  document.getElementById('btnImprimir').style.display = 'inline-block';
-  document.getElementById('btnOrcamento').style.display = 'inline-block';
-
-  window.scrollTo(0,0);
+  ['btnImprimir', 'btnOrcamento', 'btnLacre'].forEach(b => document.getElementById(b).style.display = 'inline-block');
+  if (usuarioAtual.perfil === 'admin') document.getElementById('btnExcluir').style.display = 'inline-block';
+  const ultima = document.getElementById('ultimaAlteracao');
+  ultima.style.display = os.atualizado_em ? 'block' : 'none';
+  ultima.textContent = os.atualizado_em
+    ? `Última alteração: ${os.atualizado_por || 'usuário sem nome'}, ${formatarDataHora(os.atualizado_em)}.` : '';
+  await mostrarLacresDaOS(os.numero_os);
+  formSujo = false;
+  document.getElementById('cardForm').scrollIntoView({ block: 'start' });
 }
 
-function imprimirOSAtual() {
-  const id = document.getElementById('osId').value;
-  if (!id) return;
-  window.open(`imprimir_os.html?id=${id}`, '_blank');
-}
-
-function gerarOrcamentoAtual() {
-  const id = document.getElementById('osId').value;
-  if (!id) return;
-  window.open(`orcamento.html?id=${id}`, '_blank');
+async function mostrarLacresDaOS(numeroOS) {
+  const p = document.getElementById('lacresDaOS');
+  p.style.display = 'none';
+  if (!numeroOS) return;
+  const usados = await consultar(supabaseClient.from('lacres_usados').select('tipo, numero').eq('numero_os', numeroOS).order('tipo').order('numero'));
+  p.style.display = 'block';
+  p.textContent = usados.length
+    ? '🔒 Lacres desta OS: ' + usados.map(u => `${u.tipo} ${u.numero}`).join(', ')
+    : '🔒 Nenhum lacre registrado nesta OS ainda.';
 }
 
 function adicionarLinhaPeca(nome = '', quantidade = 1, valorUnitario = 0) {
   const tbody = document.getElementById('tabelaPecasUsadas');
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td><input type="text" class="peca-nome" value="${nome}" placeholder="Nome da peça" style="margin-bottom:0;" onchange="buscarPrecoPeca(this)"></td>
-    <td><input type="number" class="peca-qtd" value="${quantidade}" min="0.01" step="0.01" style="margin-bottom:0;" onchange="calcularOrcamento()"></td>
-    <td><input type="number" class="peca-valor" value="${valorUnitario}" min="0" step="0.01" style="margin-bottom:0;" onchange="calcularOrcamento()"></td>
-    <td><button type="button" class="perigo" onclick="this.closest('tr').remove(); calcularOrcamento();">X</button></td>
+    <td><input type="text" class="peca-nome" list="listaPecas" placeholder="Nome da peça" aria-label="Nome da peça" style="margin-bottom:0;" onchange="buscarPrecoPeca(this)"></td>
+    <td><input type="number" class="peca-qtd" min="0.01" step="0.01" inputmode="decimal" placeholder="Qtd" aria-label="Quantidade" style="margin-bottom:0;" oninput="calcularOrcamento()"></td>
+    <td><input type="number" class="peca-valor" min="0" step="0.01" inputmode="decimal" placeholder="Valor" aria-label="Valor unitário" style="margin-bottom:0;" oninput="calcularOrcamento()"></td>
+    <td><button type="button" class="perigo" aria-label="Remover peça" onclick="this.closest('tr').remove(); calcularOrcamento(); marcarMudanca();">X</button></td>
   `;
+  tr.querySelector('.peca-nome').value = nome;
+  tr.querySelector('.peca-qtd').value = quantidade;
+  tr.querySelector('.peca-valor').value = valorUnitario;
   tbody.appendChild(tr);
+  return tr;
 }
 
-// Ao digitar o nome da peça e sair do campo, busca o preço de venda cadastrado no estoque
-async function buscarPrecoPeca(inputNome) {
-  const nome = inputNome.value.trim();
-  if (!nome) return;
-  const peca = await encontrarPecaPorNome(nome);
-  if (peca && peca.preco_venda) {
-    const tr = inputNome.closest('tr');
-    tr.querySelector('.peca-valor').value = peca.preco_venda;
+// Peças do estoque ficam na memória da página: o preço aparece na hora, sem ir ao banco de novo
+let pecasEstoque = [];
+async function carregarPecasEstoque() {
+  pecasEstoque = await buscarTudo(() => supabaseClient.from('pecas').select('id, nome, preco_venda').order('nome').order('id'));
+  document.getElementById('listaPecas').innerHTML = pecasEstoque.map(p => `<option value="${esc(p.nome)}">`).join('');
+}
+
+function buscarPrecoPeca(inputNome) {
+  const nome = inputNome.value.trim().toLowerCase();
+  if (nome) {
+    const peca = pecasEstoque.find(p => (p.nome || '').trim().toLowerCase() === nome);
+    const campoValor = inputNome.closest('tr').querySelector('.peca-valor');
+    if (peca && Number(peca.preco_venda) > 0 && !(Number(campoValor.value) > 0)) campoValor.value = peca.preco_venda;
   }
   calcularOrcamento();
 }
 
-function calcularOrcamento() {
-  const linhas = document.querySelectorAll('#tabelaPecasUsadas tr');
-  let totalPecas = 0;
-  linhas.forEach(tr => {
-    const qtd = parseFloat(tr.querySelector('.peca-qtd').value) || 0;
-    const valor = parseFloat(tr.querySelector('.peca-valor').value) || 0;
-    totalPecas += qtd * valor;
-  });
-  const maoDeObra = parseFloat(document.getElementById('maoDeObra').value) || 0;
-  const total = totalPecas + maoDeObra;
-
-  document.getElementById('totalPecas').textContent = 'R$ ' + totalPecas.toFixed(2).replace('.', ',');
-  document.getElementById('totalMaoDeObra').textContent = 'R$ ' + maoDeObra.toFixed(2).replace('.', ',');
-  document.getElementById('totalOrcamento').textContent = 'R$ ' + total.toFixed(2).replace('.', ',');
-  return total;
-}
-
 function coletarPecasDoFormulario() {
-  const linhas = document.querySelectorAll('#tabelaPecasUsadas tr');
   const pecas = [];
-  linhas.forEach(tr => {
+  document.querySelectorAll('#tabelaPecasUsadas tr').forEach(tr => {
     const nome = tr.querySelector('.peca-nome').value.trim();
     const qtd = parseFloat(tr.querySelector('.peca-qtd').value) || 0;
     const valorUnitario = parseFloat(tr.querySelector('.peca-valor').value) || 0;
-    if (nome && qtd > 0) pecas.push({ nome, quantidade: qtd, valorUnitario });
+    if (nome && qtd > 0) pecas.push({ nome, quantidade: qtd, valor_unitario: valorUnitario });
   });
   return pecas;
 }
 
+// Contas em centavos, pra não dar diferença de arredondamento
+function calcularOrcamento() {
+  let centavosPecas = 0;
+  coletarPecasDoFormulario().forEach(p => { centavosPecas += Math.round(p.quantidade * p.valor_unitario * 100); });
+  const centavosMao = Math.round((parseFloat(document.getElementById('maoDeObra').value) || 0) * 100);
+  const total = (centavosPecas + centavosMao) / 100;
+
+  document.getElementById('totalPecas').textContent = moeda(centavosPecas / 100);
+  document.getElementById('totalMaoDeObra').textContent = moeda(centavosMao / 100);
+
+  // OS antiga, importada só com o valor final (sem peças nem mão de obra): mantém o valor que já estava gravado
+  const manterGravado = total === 0 && valorGravado > 0;
+  document.getElementById('totalOrcamento').textContent = moeda(manterGravado ? valorGravado : total);
+  const aviso = document.getElementById('avisoValorAntigo');
+  aviso.style.display = manterGravado ? 'block' : 'none';
+  aviso.textContent = manterGravado ? 'Valor gravado na OS (veio da planilha). Ele só muda se você informar peças ou mão de obra.' : '';
+  return manterGravado ? null : total;
+}
+
 async function salvarOS() {
-  const id = document.getElementById('osId').value;
-  const valorTotal = calcularOrcamento();
-  const registro = {
-    numero_os: document.getElementById('numeroOS').value,
-    orcamento: document.getElementById('orcamento').value,
-    cliente_id: document.getElementById('clienteSelect').value || null,
+  const id = document.getElementById('osId').value || null;
+  const numero = document.getElementById('numeroOS').value.trim();
+  if (!numero) throw new Error('Preencha o número da OS.');
+
+  const clienteId = document.getElementById('clienteId').value || null;
+  if (!clienteId && document.getElementById('clienteBusca').value.trim()) {
+    throw new Error('Escolha o cliente na lista que aparece ao digitar (ou apague o campo Cliente para salvar sem cliente).');
+  }
+  const maoDeObra = parseFloat(document.getElementById('maoDeObra').value) || 0;
+  if (maoDeObra < 0) throw new Error('A mão de obra não pode ser negativa.');
+
+  const linhasIncompletas = [...document.querySelectorAll('#tabelaPecasUsadas tr')].filter(tr =>
+    tr.querySelector('.peca-nome').value.trim() && !(parseFloat(tr.querySelector('.peca-qtd').value) > 0));
+  if (linhasIncompletas.length) throw new Error('Tem peça sem quantidade. Preencha a quantidade ou remova a linha.');
+
+  const total = calcularOrcamento();
+  const dados = {
+    numero_os: numero,
+    orcamento: document.getElementById('orcamento').value.trim(),
+    cliente_id: clienteId,
     equipamento_id: document.getElementById('equipamentoSelect').value || null,
     status: document.getElementById('status').value,
-    valor: valorTotal.toFixed(2),
-    mao_de_obra: parseFloat(document.getElementById('maoDeObra').value) || 0,
+    valor: total === null ? null : total.toFixed(2),
+    mao_de_obra: maoDeObra,
+    data_abertura: document.getElementById('dataAbertura').value || null,
+    tecnico: document.getElementById('tecnico').value.trim(),
+    calibracao: document.getElementById('calibracao').checked,
     descricao_defeito: document.getElementById('descricaoDefeito').value,
     causa: document.getElementById('causa').value,
     servico_realizado: document.getElementById('servicoRealizado').value,
   };
-  if (!registro.numero_os) { alert('Preencha o número da OS'); return; }
 
-  const pecasInformadas = coletarPecasDoFormulario();
-  let osIdFinal = id;
+  if (id) dados.versao = versaoOS; // só salva se ninguém mexeu na OS depois que ela foi aberta aqui
+  if (dados.calibracao && dados.status === 'concluida' && !dados.equipamento_id
+      && !confirm('Você marcou calibração, mas não escolheu o equipamento. Sem equipamento, a próxima revisão não é agendada. Salvar assim mesmo?')) return null;
 
-  if (id) {
-    // Edição: atualiza a OS e substitui a lista de peças, SEM mexer no estoque
-    // (evita descontar duas vezes o mesmo item)
-    await supabaseClient.from('ordens_servico').update(registro).eq('id', id);
-    await supabaseClient.from('os_pecas').delete().eq('os_id', id);
-    for (const p of pecasInformadas) {
-      const pecaCasada = await encontrarPecaPorNome(p.nome);
-      await supabaseClient.from('os_pecas').insert({
-        os_id: id, peca_id: pecaCasada?.id || null, nome_peca: p.nome, quantidade: p.quantidade, valor_unitario: p.valorUnitario
-      });
-    }
-    if (pecasInformadas.length > 0) {
-      alert('OS atualizada. Obs: o estoque não é ajustado automaticamente ao editar peças de uma OS já salva — se precisar corrigir, ajuste manualmente na tela Estoque.');
-    }
-  } else {
-    // OS nova: cria, registra peças E desconta do estoque
-    const { data: novaOS } = await supabaseClient.from('ordens_servico').insert(registro).select().single();
-    osIdFinal = novaOS?.id;
-    for (const p of pecasInformadas) {
-      const pecaCasada = await encontrarPecaPorNome(p.nome);
-      await supabaseClient.from('os_pecas').insert({
-        os_id: osIdFinal, peca_id: pecaCasada?.id || null, nome_peca: p.nome, quantidade: p.quantidade, valor_unitario: p.valorUnitario
-      });
-      if (pecaCasada) {
-        const novaQtdCarro = (parseFloat(pecaCasada.quantidade_carro) || 0) - p.quantidade;
-        await supabaseClient.from('pecas').update({ quantidade_carro: novaQtdCarro }).eq('id', pecaCasada.id);
-        await supabaseClient.from('movimentacoes_estoque').insert({
-          peca_id: pecaCasada.id, tipo: 'saida', quantidade: p.quantidade,
-          motivo: `OS ${registro.numero_os} (carro)`, os_id: osIdFinal
-        });
-        if (novaQtdCarro < 0) {
-          alert(`Atenção: o carro ficou com estoque negativo de "${pecaCasada.nome}" — não havia quantidade suficiente. Reabasteça o carro assim que possível.`);
-        }
-      }
-    }
+  let resultado;
+  let avisoNumero = '';
+  try {
+    resultado = await consultar(supabaseClient.rpc('salvar_os', { p_id: id, p_dados: dados, p_pecas: coletarPecasDoFormulario() }));
+  } catch (e) {
+    // OS nova com o número sugerido pelo sistema, mas outra pessoa usou esse número primeiro:
+    // pega o próximo número livre e salva (em vez de fazer a pessoa adivinhar um número).
+    if (id || numeroDigitado || e.code !== '23505') throw e;
+    const proximo = await consultar(supabaseClient.rpc('proximo_numero_os'));
+    if (!proximo || proximo === numero) throw e;
+    if (dados.orcamento === numero) dados.orcamento = proximo;
+    dados.numero_os = proximo;
+    resultado = await consultar(supabaseClient.rpc('salvar_os', { p_id: null, p_dados: dados, p_pecas: coletarPecasDoFormulario() }));
+    avisoNumero = `O número ${numero} acabou de ser usado em outra OS. Esta ficou com o número ${proximo}.`;
   }
-  limparForm();
-  carregarOS();
+  if (!id) apagarRascunho();
+  if (dados.tecnico) guardarLocal('cti_ultimo_tecnico', dados.tecnico);
+  await abrirOS(resultado.id);
+  avisar(`OS ${resultado.numero_os} salva.`);
+  if (avisoNumero) avisar(avisoNumero, 'alerta');
+  (resultado.avisos || []).forEach(a => avisar(a, 'alerta'));
+  carregarOS(true).catch(e => avisar(mensagemDeErro(e), 'erro')); // atualiza a lista sem segurar o formulário
+  return resultado.id;
 }
 
-// Busca peça no estoque pelo nome (comparação sem diferenciar maiúsculas/minúsculas)
-async function encontrarPecaPorNome(nome) {
-  const { data } = await supabaseClient.from('pecas').select('*').ilike('nome', nome).limit(1);
-  return data && data.length ? data[0] : null;
+// Salva antes de abrir a impressão, o orçamento ou os lacres (o que sai no papel é o que está salvo)
+async function salvarEAbrir(pagina) {
+  const id = await salvarOS();
+  if (!id) return;
+  const numero = document.getElementById('numeroOS').value.trim();
+  location.href = pagina === 'lacres.html'
+    ? 'lacres.html?os=' + encodeURIComponent(numero) + '&voltar=' + encodeURIComponent(id)
+    : pagina + '?id=' + encodeURIComponent(id);
 }
 
 function preencherServicoAutomatico() {
   const pecas = coletarPecasDoFormulario();
   const causa = document.getElementById('causa').value.trim();
-
-  if (pecas.length === 0) {
-    alert('Adicione peças na lista antes de gerar o texto automático.');
-    return;
-  }
+  if (pecas.length === 0) { avisar('Adicione peças na lista antes de gerar o texto automático.', 'alerta'); return; }
 
   const listaPecas = pecas.map(p => `${p.nome} (${p.quantidade} un)`).join(', ');
   let texto = `Realizada substituição de: ${listaPecas}.`;
   if (causa) texto += ` Causa identificada: ${causa}.`;
   texto += ' Equipamento testado e aprovado após o reparo.';
-
   document.getElementById('servicoRealizado').value = texto;
 }
 
-function limparForm() {
+function limparCampos() {
   document.getElementById('tituloForm').textContent = 'Nova Ordem de Serviço';
-  document.getElementById('osId').value = '';
-  ['numeroOS','orcamento','valor','descricaoDefeito','servicoRealizado'].forEach(id => document.getElementById(id).value = '');
+  ['osId', 'numeroOS', 'orcamento', 'descricaoDefeito', 'servicoRealizado', 'causa', 'clienteBusca', 'tecnico'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('calibracao').checked = false;
   document.getElementById('status').value = 'aberta';
-  document.getElementById('causa').value = '';
-  document.getElementById('clienteSelect').value = '';
-  document.getElementById('equipamentoSelect').innerHTML = '<option value="">Selecione o cliente primeiro</option>';
+  document.getElementById('dataAbertura').value = '';
+  document.getElementById('maoDeObra').value = 0;
+  document.getElementById('clienteInfo').textContent = '';
+  definirCliente(null, '');
   document.getElementById('tabelaPecasUsadas').innerHTML = '';
-  document.getElementById('btnImprimir').style.display = 'none';
-  document.getElementById('btnOrcamento').style.display = 'none';
+  ['btnImprimir', 'btnOrcamento', 'btnLacre', 'btnExcluir'].forEach(b => document.getElementById(b).style.display = 'none');
+  document.getElementById('lacresDaOS').style.display = 'none';
+  document.getElementById('ultimaAlteracao').style.display = 'none';
+  valorGravado = 0;
+  numeroAnterior = '';
+  versaoOS = null;
+  numeroDigitado = false;
+  formSujo = false;
+  calcularOrcamento();
 }
 
-// Orçamento acompanha automaticamente o número da OS
+// Começa uma OS nova já com o próximo número, a data de hoje e o técnico
+async function novaOS() {
+  limparCampos();
+  document.getElementById('dataAbertura').value = hoje();
+  document.getElementById('tecnico').value = usuarioAtual.perfil === 'tecnico'
+    ? (usuarioAtual.nome || '') : (lerLocal('cti_ultimo_tecnico') || '');
+  const proximo = await consultar(supabaseClient.rpc('proximo_numero_os'));
+  document.getElementById('numeroOS').value = proximo || '';
+  document.getElementById('orcamento').value = proximo || '';
+  numeroAnterior = proximo || '';
+  formSujo = false;
+}
+
+// Botão "Nova OS (limpar)"
+async function limparParaNovaOS() {
+  if (!podeTrocarDeOS()) return;
+  const estavaNumaOSNova = !document.getElementById('osId').value;
+  if (estavaNumaOSNova) apagarRascunho(); // a pessoa pediu para limpar o que estava digitando
+  await novaOS();
+  if (!estavaNumaOSNova) oferecerRascunho(); // estava só olhando outra OS: o rascunho antigo continua valendo
+}
+
+async function excluirOS() {
+  const id = document.getElementById('osId').value;
+  const numero = document.getElementById('numeroOS').value.trim();
+  if (!id) return;
+  if (!confirm(`Excluir a OS ${numero}?\n\nUse isto só para OS criada por engano. As peças voltam para o estoque do carro e os lacres já registrados continuam marcados como usados.`)) return;
+  const r = await consultar(supabaseClient.rpc('excluir_os', { p_id: id }));
+  formSujo = false;
+  await novaOS();
+  avisar(`OS ${r.numero_os} excluída.` + (Number(r.lacres) > 0 ? ` Ela tinha ${r.lacres} lacre(s) registrado(s), que continuam como usados.` : ''));
+  carregarOS(true).catch(e => avisar(mensagemDeErro(e), 'erro'));
+}
+
+// ============================================
+// RASCUNHO DA OS NOVA
+// O que for digitado numa OS nova fica guardado neste aparelho até salvar.
+// Se a página fechar sem querer, dá para continuar de onde parou.
+// ============================================
+const CHAVE_RASCUNHO = 'cti_rascunho_os';
+let temporizadorRascunho = null;
+let numeroDigitado = false; // a pessoa trocou o número sugerido?
+
+function coletarRascunho() {
+  return {
+    numero: document.getElementById('numeroOS').value.trim(),
+    numeroDigitado,
+    orcamento: document.getElementById('orcamento').value.trim(),
+    clienteId: document.getElementById('clienteId').value,
+    clienteNome: document.getElementById('clienteId').value ? nomeClienteEscolhido : '',
+    equipamentoId: document.getElementById('equipamentoSelect').value,
+    status: document.getElementById('status').value,
+    dataAbertura: document.getElementById('dataAbertura').value,
+    tecnico: document.getElementById('tecnico').value,
+    calibracao: document.getElementById('calibracao').checked,
+    maoDeObra: document.getElementById('maoDeObra').value,
+    defeito: document.getElementById('descricaoDefeito').value,
+    causa: document.getElementById('causa').value,
+    servico: document.getElementById('servicoRealizado').value,
+    pecas: coletarPecasDoFormulario(),
+  };
+}
+
+// Só vale a pena guardar se já tem alguma coisa de verdade preenchida
+function rascunhoTemConteudo(r) {
+  return !!(r && (r.clienteId || (r.defeito || '').trim() || (r.causa || '').trim() || (r.servico || '').trim()
+    || (r.pecas || []).length || Number(r.maoDeObra) > 0));
+}
+
+function agendarRascunho() {
+  clearTimeout(temporizadorRascunho);
+  temporizadorRascunho = setTimeout(() => {
+    if (document.getElementById('osId').value) return;
+    const r = coletarRascunho();
+    if (rascunhoTemConteudo(r)) guardarLocal(CHAVE_RASCUNHO, { salvoEm: Date.now(), usuario: usuarioAtual.id, dados: r });
+  }, 600);
+}
+
+function apagarRascunho() {
+  clearTimeout(temporizadorRascunho);
+  guardarLocal(CHAVE_RASCUNHO, null);
+  document.getElementById('cardRascunho').style.display = 'none';
+}
+
+function lerRascunho() {
+  const TRES_DIAS = 3 * 24 * 60 * 60 * 1000;
+  try {
+    const g = lerLocal(CHAVE_RASCUNHO);
+    if (!g || typeof g !== 'object' || typeof g.salvoEm !== 'number' || g.usuario !== usuarioAtual.id
+        || !g.dados || typeof g.dados !== 'object' || !rascunhoTemConteudo(g.dados)
+        || Date.now() - g.salvoEm > TRES_DIAS) return null;
+    return g;
+  } catch (e) {
+    guardarLocal(CHAVE_RASCUNHO, null); // rascunho estragado: joga fora, sem travar a tela
+    return null;
+  }
+}
+
+function oferecerRascunho() {
+  const g = lerRascunho();
+  if (!g) return;
+  const r = g.dados;
+  const partes = [];
+  if (r.clienteNome) partes.push('Cliente: ' + r.clienteNome + '.');
+  if ((r.defeito || '').trim()) partes.push('Defeito: ' + r.defeito.trim().slice(0, 60) + (r.defeito.trim().length > 60 ? '...' : ''));
+  partes.push('Guardado em ' + formatarDataHora(new Date(g.salvoEm).toISOString()) + '.');
+  document.getElementById('textoRascunho').textContent = partes.join(' ');
+  document.getElementById('cardRascunho').style.display = 'block';
+}
+
+async function continuarRascunho() {
+  const g = lerRascunho();
+  document.getElementById('cardRascunho').style.display = 'none';
+  if (!g) return;
+  const r = g.dados;
+  await novaOS(); // pega de novo o próximo número livre
+  if (r.numeroDigitado && r.numero) {
+    document.getElementById('numeroOS').value = r.numero;
+    document.getElementById('orcamento').value = r.orcamento || r.numero;
+    numeroAnterior = r.numero;
+    numeroDigitado = true;
+  }
+  if (r.clienteId) await escolherCliente(r.clienteId, r.clienteNome, r.equipamentoId || undefined);
+  document.getElementById('status').value = r.status || 'aberta';
+  if (r.dataAbertura) document.getElementById('dataAbertura').value = r.dataAbertura;
+  document.getElementById('tecnico').value = r.tecnico || '';
+  document.getElementById('calibracao').checked = !!r.calibracao;
+  document.getElementById('maoDeObra').value = r.maoDeObra || 0;
+  document.getElementById('descricaoDefeito').value = r.defeito || '';
+  document.getElementById('causa').value = r.causa || '';
+  document.getElementById('servicoRealizado').value = r.servico || '';
+  (r.pecas || []).forEach(p => adicionarLinhaPeca(p.nome, p.quantidade, p.valor_unitario));
+  calcularOrcamento();
+  formSujo = true;
+  document.getElementById('cardForm').scrollIntoView({ block: 'start' });
+  avisar('Rascunho recuperado. Confira os dados e clique em Salvar.');
+}
+
+function descartarRascunho() {
+  apagarRascunho();
+}
+
+async function carregarNomesTecnicos() {
+  const nomes = await consultar(supabaseClient.rpc('nomes_tecnicos'));
+  document.getElementById('listaTecnicos').innerHTML = (nomes || []).map(n => `<option value="${esc(n)}">`).join('');
+}
+
+// Orçamento acompanha o número da OS enquanto os dois estiverem iguais
 document.getElementById('numeroOS').addEventListener('input', (e) => {
-  document.getElementById('orcamento').value = e.target.value;
+  numeroDigitado = true;
+  const orc = document.getElementById('orcamento');
+  if (!orc.value || orc.value === numeroAnterior) orc.value = e.target.value;
+  numeroAnterior = e.target.value;
 });
 
 (async () => {
   await protegerPagina();
-  await carregarClientesSelect();
-  await carregarOS();
-  await carregarFrasesRapidas();
+  const params = new URLSearchParams(location.search);
+  // O formulário fica "em espera" até tudo estar pronto: assim ninguém digita e perde o que escreveu.
+  try {
+    try {
+      await Promise.all([carregarPecasEstoque(), carregarFrasesRapidas(), carregarNomesTecnicos()]);
+    } catch (e) {
+      avisar(mensagemDeErro(e), 'erro');
+    }
+    if (['pendentes', 'aberta', 'em_andamento', 'concluida'].includes(params.get('status'))) {
+      document.getElementById('filtroStatus').value = params.get('status');
+    }
+
+    if (params.get('id')) {
+      const abriu = await acaoForm(null, () => abrirOS(params.get('id')));
+      if (!abriu) await acaoForm(null, novaOS); // a OS do endereço não existe mais: começa uma nova
+    } else {
+      await acaoForm(null, novaOS);
+      if (params.get('cliente')) {
+        // veio do botão "Abrir OS" da ficha do cliente: cliente e equipamento já escolhidos
+        await acaoForm(null, async () => {
+          const c = await consultar(supabaseClient.from('clientes').select('id, nome').eq('id', params.get('cliente')).limit(1));
+          if (c[0]) await escolherCliente(c[0].id, c[0].nome, params.get('equip') || undefined);
+        });
+      }
+      oferecerRascunho();
+    }
+  } catch (e) {
+    avisar(mensagemDeErro(e), 'erro');
+  } finally {
+    // aconteça o que acontecer, o formulário é liberado
+    if (document.getElementById('tituloForm').textContent === 'Carregando...') document.getElementById('tituloForm').textContent = 'Nova Ordem de Serviço';
+    emEspera('cardForm', false);
+  }
+  await acao(null, () => carregarOS(true));
+  if (params.get('buscar') || params.get('status')) {
+    document.getElementById('cardLista').scrollIntoView({ block: 'start' });
+    if (params.get('buscar')) document.getElementById('buscaOS').focus();
+  }
 })();
 </script>
 </body>

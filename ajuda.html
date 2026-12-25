@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<title>CTI Máquinas - Como usar</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="js/lib/supabase.js"></script>
+</head>
+<body>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
+
+  <div class="container ajuda">
+    <div class="card">
+      <h2>Como usar o sistema</h2>
+      <p>O dia a dia é feito de quatro coisas: <b>achar o cliente</b>, <b>abrir a OS</b>, <b>imprimir a OS</b> e <b>registrar o lacre</b>. Abaixo está o passo a passo de cada uma.</p>
+      <div class="acoes nao-imprimir">
+        <button class="secundario" onclick="window.print()">🖨️ Imprimir esta página</button>
+        <button id="btnInicio">Voltar ao Início</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. Achar um cliente</h2>
+      <ol>
+        <li>Na primeira tela, toque em <span class="nome-botao">Buscar Cliente</span>.</li>
+        <li>Digite um pedaço do nome, do telefone ou do número de série da balança. Não precisa de acento nem do nome inteiro: duas palavras já ajudam (por exemplo, <b>padaria central</b>).</li>
+        <li>Toque no cliente que apareceu na lista.</li>
+      </ol>
+      <p>Aparecem os dados dele, as balanças e todas as OS antigas. No celular, os botões <span class="nome-botao">Ligar</span>, <span class="nome-botao">WhatsApp</span> e <span class="nome-botao">Abrir no mapa</span> ficam logo abaixo do nome.</p>
+      <p><b>Cliente novo?</b> Toque em <span class="nome-botao">＋ Cliente novo</span>, preencha pelo menos o nome e toque em <span class="nome-botao">Salvar cliente</span>.</p>
+    </div>
+
+    <div class="card">
+      <h2>2. Abrir uma OS</h2>
+      <ol>
+        <li>Ache o cliente (item 1).</li>
+        <li>Na lista de equipamentos dele, toque em <span class="nome-botao">＋ Abrir OS</span> na balança certa.</li>
+        <li>O número da OS e a data já vêm preenchidos. Escreva o defeito, ou toque num dos botões de preenchimento rápido.</li>
+        <li>Toque em <span class="nome-botao">Salvar</span>. Aparece um aviso verde no alto da tela.</li>
+      </ol>
+      <p><b>A balança não está na lista?</b> Na ficha do cliente, preencha "Adicionar equipamento" e toque em <span class="nome-botao">Salvar equipamento</span>. Depois toque em <span class="nome-botao">＋ Abrir OS</span>.</p>
+      <p><b>Terminou o serviço?</b> Abra a OS, troque o Status para <b>Concluída</b> e toque em <span class="nome-botao">Salvar</span>. Se foi feita calibração, marque a caixinha "Foi feita calibração": a próxima revisão da balança fica marcada para daqui a 1 ano.</p>
+      <p><b>Usou peça?</b> Toque em <span class="nome-botao">+ Adicionar peça</span>, escreva o nome, a quantidade e o valor. O total é calculado sozinho.</p>
+    </div>
+
+    <div class="card">
+      <h2>3. Imprimir a OS</h2>
+      <ol>
+        <li>Com a OS aberta, toque em <span class="nome-botao">🖨️ Imprimir OS</span>.</li>
+        <li>Confira a folha. Os campos com fundo amarelo claro (lacre anterior, horário, quem aprovou) podem ser preenchidos ali mesmo e ficam guardados.</li>
+        <li>Toque em <span class="nome-botao">Imprimir / Salvar como PDF</span>.</li>
+      </ol>
+      <p>Para mandar o orçamento ao cliente, use <span class="nome-botao">💰 Gerar Orçamento</span> na OS e depois <span class="nome-botao">Baixar PDF</span>.</p>
+    </div>
+
+    <div class="card">
+      <h2>4. Registrar o lacre</h2>
+      <ol>
+        <li>Com a OS aberta, toque em <span class="nome-botao">🔒 Registrar lacre</span>. O número da OS já vai preenchido.</li>
+        <li>Escolha Lacre ou Selo IPEM, digite o número e toque em <span class="nome-botao">✔️ Marcar como usado</span>.</li>
+        <li>Toque em <span class="nome-botao">← Voltar para a OS</span>.</li>
+      </ol>
+      <p>O sistema não deixa registrar o mesmo número duas vezes. O lacre registrado já sai na folha da OS.</p>
+    </div>
+
+    <div class="card">
+      <h2>Se algo der errado</h2>
+      <ul>
+        <li><b>Aviso vermelho no alto da tela:</b> leia a frase. Ela diz o que faltou. Nada foi salvo enquanto o aviso verde não aparecer.</li>
+        <li><b>Ficou sem internet:</b> o que você digitou continua na tela. Quando o sinal voltar, toque em <span class="nome-botao">Salvar</span> de novo.</li>
+        <li><b>A página fechou no meio de uma OS nova:</b> abra <span class="nome-botao">Nova OS</span> de novo. O sistema pergunta se você quer continuar de onde parou.</li>
+        <li><b>"Esta OS foi alterada... depois que você abriu":</b> duas pessoas mexeram na mesma OS ao mesmo tempo. Anote o que você mudou, abra a OS de novo e refaça.</li>
+        <li><b>Não acho um item no menu:</b> toque em <span class="nome-botao">Mais</span> (no celular, em <span class="nome-botao">☰ Menu</span>).</li>
+      </ul>
+    </div>
+
+    <div class="card so-admin">
+      <h2>Só para o administrador</h2>
+      <ul>
+        <li><b>Liberar ou bloquear um usuário:</b> menu <span class="nome-botao">Mais</span> &gt; <span class="nome-botao">Usuários</span>.</li>
+        <li><b>Cópia de segurança:</b> uma vez por mês, menu <span class="nome-botao">Mais</span> &gt; <span class="nome-botao">Exportar e cópia de segurança</span> &gt; <span class="nome-botao">Baixar cópia completa</span>. Guarde o arquivo.</li>
+        <li><b>Lacre registrado errado:</b> em Lacres, consulte o número e toque em <span class="nome-botao">Foi engano: desfazer este registro</span>.</li>
+        <li><b>OS ou cliente criado por engano:</b> abra e toque em <span class="nome-botao">Excluir OS</span> ou <span class="nome-botao">Excluir cliente</span>. O que é excluído fica guardado numa lixeira no banco e pode ser recuperado se precisar.</li>
+        <li><b>Entrada de peças:</b> menu <span class="nome-botao">Mais</span> &gt; <span class="nome-botao">Estoque (Peças)</span>. Dá para ler o XML da nota fiscal ou cadastrar à mão.</li>
+      </ul>
+    </div>
+
+    <div class="card nao-imprimir">
+      <h2>Trocar a minha senha</h2>
+      <p>A senha nova precisa ter pelo menos 6 letras ou números.</p>
+      <form id="formSenha">
+        <div class="form-grid">
+          <div><label for="senhaAtual">Senha de hoje (a que você usa para entrar)</label><input type="password" id="senhaAtual" autocomplete="current-password" required></div>
+          <div></div>
+          <div><label for="senhaNova">Senha nova</label><input type="password" id="senhaNova" autocomplete="new-password" minlength="6" required></div>
+          <div><label for="senhaRepetida">Repita a senha nova</label><input type="password" id="senhaRepetida" autocomplete="new-password" minlength="6" required></div>
+        </div>
+        <label class="marcar" for="mostrarSenhas"><input type="checkbox" id="mostrarSenhas"><span>Mostrar o que estou digitando</span></label>
+        <div class="acoes" style="margin-top:0;"><button type="submit" id="btnSenha">Trocar a senha</button></div>
+      </form>
+    </div>
+  </div>
+
+<script src="js/config.js"></script>
+<script>
+const CAMPOS_SENHA = ['senhaAtual', 'senhaNova', 'senhaRepetida'];
+document.getElementById('mostrarSenhas').addEventListener('change', (ev) => {
+  CAMPOS_SENHA.forEach(id => { document.getElementById(id).type = ev.target.checked ? 'text' : 'password'; });
+});
+
+document.getElementById('formSenha').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  acao(document.getElementById('btnSenha'), async () => {
+    const atual = document.getElementById('senhaAtual').value;
+    const nova = document.getElementById('senhaNova').value;
+    if (!atual) throw new Error('Digite a senha que você usa hoje para entrar.');
+    if (nova.length < 6) throw new Error('A senha nova precisa ter pelo menos 6 letras ou números.');
+    if (nova !== document.getElementById('senhaRepetida').value) throw new Error('As duas senhas novas estão diferentes. Digite de novo.');
+    if (nova === atual) throw new Error('A senha nova precisa ser diferente da senha de hoje.');
+
+    // confere a senha de hoje antes de trocar (assim ninguém troca a senha de outra pessoa num celular esquecido aberto)
+    const conferencia = await supabaseClient.auth.signInWithPassword({ email: usuarioAtual.email, password: atual });
+    if (conferencia.error) {
+      throw new Error(/invalid login credentials/i.test(conferencia.error.message || '')
+        ? 'A senha de hoje não confere. Nada foi alterado.' : mensagemDeErro(conferencia.error));
+    }
+    const { error } = await supabaseClient.auth.updateUser({ password: nova, current_password: atual });
+    if (error) {
+      throw new Error(/same|different from the old/i.test(error.message || '')
+        ? 'A senha nova precisa ser diferente da senha de hoje.' : 'Não foi possível trocar a senha. ' + mensagemDeErro(error));
+    }
+    document.getElementById('formSenha').reset();
+    CAMPOS_SENHA.forEach(id => { document.getElementById(id).type = 'password'; });
+    avisar('Senha trocada. Use a senha nova na próxima vez que entrar.');
+  });
+});
+
+(async () => {
+  const usuario = await protegerPagina();
+  document.getElementById('btnInicio').onclick = () => location.href = paginaInicial(usuario.perfil);
+})();
+</script>
+</body>
+</html>

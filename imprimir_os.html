@@ -3,52 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>Imprimir OS</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<style>
-  * { box-sizing: border-box; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; margin: 0; padding: 20px; }
-  .folha { max-width: 800px; margin: 0 auto; border: 2px solid #000; }
-  table { width: 100%; border-collapse: collapse; }
-  td, th { border: 1px solid #000; padding: 4px 6px; vertical-align: middle; }
-  .rotulo { font-weight: bold; width: 110px; background: #f5f5f5; }
-  .rotulo-pequeno { font-weight: bold; width: 90px; background: #f5f5f5; }
-  .titulo-secao { text-align: center; font-weight: bold; background: #eee; padding: 5px; }
-  .cabecalho-topo td { border: none; }
-  .logo-caixa { width: 55%; padding: 10px; }
-  .logo-caixa .nome-cti { font-size: 26px; font-weight: 900; color: #cc0000; font-style: italic; }
-  .logo-caixa .subnome { font-size: 11px; font-weight: bold; }
-  .logo-caixa .slogan { font-size: 10px; font-style: italic; }
-  .dados-entrada { width: 45%; }
-  .dados-entrada td { border: 1px solid #000; }
-  .dados-entrada .campo { font-weight: bold; }
-  input[type=text], .editavel {
-    border: none; border-bottom: 1px dotted #999; width: 100%; font-family: Arial; font-size: 12px;
-    padding: 1px 2px; background: transparent;
-  }
-  .aviso { background: #fdd; color: #b00; font-weight: bold; text-align: center; padding: 6px; font-size: 11px; }
-  .assinatura-linha td { height: 30px; }
-  .botoes { max-width: 800px; margin: 16px auto; text-align: center; }
-  .botoes button {
-    background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 6px;
-    font-size: 14px; cursor: pointer; margin: 0 6px;
-  }
-  @media print {
-    .botoes { display: none; }
-    body { padding: 0; }
-    .folha { border: 1px solid #000; }
-  }
-</style>
+<link rel="stylesheet" href="css/folha.css">
+<script src="js/lib/supabase.js"></script>
 </head>
 <body>
 
 <div class="botoes">
-  <button onclick="window.print()">🖨️ Imprimir / Salvar como PDF</button>
-  <button onclick="baixarPDF()" style="background:#16a34a;">⬇️ Baixar PDF</button>
-  <button onclick="window.close()" style="background:#6b7280;">Fechar</button>
+  <button onclick="imprimirFolha(this)">🖨️ Imprimir / Salvar como PDF</button>
+  <button onclick="baixarFolhaPDF(this, `OS_${numeroOSAtual || 'sem_numero'}.pdf`)" style="background:#16a34a;">⬇️ Baixar PDF</button>
+  <button onclick="voltar()" style="background:#6b7280;">← Voltar</button>
+  <p class="dica-folha">Os campos com fundo amarelo claro podem ser preenchidos aqui mesmo. O que você digitar fica guardado nesta OS.</p>
+  <p class="dica-folha so-celular">📱 No celular, arraste a folha para os lados para ver tudo.</p>
+  <p class="dica-folha" id="dicaCadastro" style="display:none;"></p>
+  <p id="estadoFolha" role="status"></p>
 </div>
 
+<div class="folha-rolagem">
 <div class="folha" id="folha">
   <table class="cabecalho-topo">
     <tr>
@@ -61,7 +37,7 @@
           <tr><td class="campo">Ordem de Serviço / Entrada:</td><td id="fNumeroOS"></td></tr>
           <tr><td class="campo">Data de entrada:</td><td id="fDataEntrada"></td></tr>
           <tr><td class="campo">Data de Saída:</td><td id="fDataSaida"></td></tr>
-          <tr><td class="campo">Horário / Entrada:</td><td>Saída: <span class="editavel" contenteditable="true"></span></td></tr>
+          <tr><td class="campo">Horário / Entrada:</td><td class="sem-quebra"><span class="editavel" data-campo="hora_entrada" data-rotulo="Horário de entrada" style="min-width:42px;"></span> Saída: <span class="editavel" data-campo="hora_saida" data-rotulo="Horário de saída" style="min-width:42px;"></span></td></tr>
         </table>
       </td>
     </tr>
@@ -69,7 +45,7 @@
 
   <div class="titulo-secao">Assistência Técnica Autorizada Permissão 70000387</div>
   <table>
-    <tr><td class="rotulo">Empresa</td><td>LLEBESAI REPARAÇÃO DE MÁQUINAS LTDA</td><td class="rotulo-pequeno">CNPJ</td><td>07.606.352.0001.34</td></tr>
+    <tr><td class="rotulo">Empresa</td><td>LLEBESAI REPARAÇÃO DE MÁQUINAS LTDA</td><td class="rotulo-pequeno">CNPJ</td><td class="col-curta">07.606.352.0001.34</td></tr>
     <tr><td class="rotulo">Endereço</td><td>RUA TAJURI, 364</td><td class="rotulo-pequeno">Bairro</td><td>VICENTE DE CARVALHO</td></tr>
     <tr><td class="rotulo">Cidade/ UF</td><td>RIO DE JANEIRO - RJ</td><td class="rotulo-pequeno">CEP</td><td>21371-100</td></tr>
     <tr><td class="rotulo">Nome</td><td>FRANKLIN OLIVEIRA / VERA LUCIA</td><td class="rotulo-pequeno">Celular</td><td>99946-2687</td></tr>
@@ -78,42 +54,44 @@
 
   <div class="titulo-secao">CLIENTE</div>
   <table>
-    <tr><td class="rotulo">Empresa:</td><td id="fClienteEmpresa"></td><td class="rotulo-pequeno">CNPJ</td><td class="editavel" contenteditable="true"></td></tr>
-    <tr><td class="rotulo">Endereço:</td><td id="fClienteEndereco"></td><td class="rotulo-pequeno">Bairro</td><td class="editavel" contenteditable="true"></td></tr>
-    <tr><td class="rotulo">Cidade/UF</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">CEP</td><td class="editavel" contenteditable="true"></td></tr>
+    <tr><td class="rotulo">Empresa:</td><td id="fClienteEmpresa"></td><td class="rotulo-pequeno">CNPJ</td><td class="editavel col-curta" data-campo="cliente_cnpj" data-rotulo="CNPJ do cliente"></td></tr>
+    <tr><td class="rotulo">Endereço:</td><td id="fClienteEndereco"></td><td class="rotulo-pequeno">Bairro</td><td class="editavel" data-campo="cliente_bairro" data-rotulo="Bairro do cliente"></td></tr>
+    <tr><td class="rotulo">Cidade/UF</td><td class="editavel" data-campo="cliente_cidade" data-rotulo="Cidade e UF do cliente"></td><td class="rotulo-pequeno">CEP</td><td class="editavel" data-campo="cliente_cep" data-rotulo="CEP do cliente"></td></tr>
     <tr><td class="rotulo">Nome:</td><td id="fClienteNome"></td><td class="rotulo-pequeno">Celular</td><td id="fClienteTelefone"></td></tr>
-    <tr><td class="rotulo">Email:</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Fone</td><td class="editavel" contenteditable="true"></td></tr>
+    <tr><td class="rotulo">Email:</td><td class="editavel" data-campo="cliente_email" data-rotulo="E-mail do cliente"></td><td class="rotulo-pequeno">Fone</td><td class="editavel" data-campo="cliente_fone" data-rotulo="Telefone fixo do cliente"></td></tr>
   </table>
 
   <div class="titulo-secao">Descrição da Balança e ou Equipamento</div>
   <table>
     <tr><td class="rotulo">Produto</td><td id="fProduto"></td><td class="rotulo-pequeno">Marca</td><td id="fMarca"></td><td class="rotulo-pequeno">Capacidade</td><td id="fCapacidade"></td></tr>
-    <tr><td class="rotulo">Lacre anterior</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Inventario</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Nº de Série</td><td id="fSerie"></td></tr>
-    <tr><td class="rotulo">Lacre Nº</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Selo Nº</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Orçamento</td><td id="fOrcamento"></td></tr>
+    <tr><td class="rotulo">Lacre anterior</td><td class="editavel" data-campo="lacre_anterior" data-rotulo="Lacre anterior"></td><td class="rotulo-pequeno">Inventario</td><td class="editavel" data-campo="inventario" data-rotulo="Inventário"></td><td class="rotulo-pequeno">Nº de Série</td><td id="fSerie"></td></tr>
+    <tr><td class="rotulo">Lacre Nº</td><td class="editavel" data-campo="lacre_numero" data-rotulo="Número do lacre"></td><td class="rotulo-pequeno">Selo Nº</td><td class="editavel" data-campo="selo_numero" data-rotulo="Número do selo"></td><td class="rotulo-pequeno">Orçamento</td><td id="fOrcamento"></td></tr>
   </table>
 
   <table>
     <tr><td class="rotulo" style="width:140px;">Descrição do Defeito:</td><td id="fDefeito"></td></tr>
     <tr><td class="rotulo">Peças substituídas:</td><td id="fPecas"></td></tr>
-    <tr class="assinatura-linha"><td colspan="2"></td></tr>
-    <tr class="assinatura-linha"><td colspan="2"></td></tr>
+    <tr class="assinatura-linha"><td colspan="2" class="editavel" data-campo="linha_1" data-rotulo="Serviço realizado ou observação"></td></tr>
+    <tr class="assinatura-linha"><td colspan="2" class="editavel" data-campo="linha_2" data-rotulo="Observação"></td></tr>
   </table>
 
   <table>
     <tr>
-      <td style="width:60%;">Aprovado pelo cliente: <span class="editavel" contenteditable="true" style="display:inline-block;width:60%;"></span></td>
-      <td>RG: <span class="editavel" contenteditable="true" style="display:inline-block;width:60%;"></span></td>
+      <td style="width:60%;">Aprovado pelo cliente: <span class="editavel" data-campo="aprovado_por" data-rotulo="Aprovado pelo cliente" style="width:60%;"></span></td>
+      <td>RG: <span class="editavel" data-campo="aprovado_rg" data-rotulo="RG do cliente" style="width:60%;"></span></td>
     </tr>
     <tr>
-      <td>Executado Pelo Técnico <span class="editavel" contenteditable="true" style="display:inline-block;width:50%;"></span></td>
-      <td>RG: <span class="editavel" contenteditable="true" style="display:inline-block;width:40%;"></span> &nbsp; ( &nbsp;<span contenteditable="true">&nbsp;</span>&nbsp; ) Oficina &nbsp; ( &nbsp;<span contenteditable="true">&nbsp;</span>&nbsp; ) Local</td>
+      <td>Executado Pelo Técnico <span class="editavel" data-campo="tecnico" data-rotulo="Técnico" style="width:50%;"></span></td>
+      <td class="sem-quebra">RG: <span class="editavel" data-campo="tecnico_rg" data-rotulo="RG do técnico" style="width:26%;"></span> &nbsp; ( <span class="editavel" data-campo="x_oficina" data-rotulo="Marque X se foi na oficina" style="min-width:14px;text-align:center;"></span> ) Oficina &nbsp; ( <span class="editavel" data-campo="x_local" data-rotulo="Marque X se foi no local" style="min-width:14px;text-align:center;"></span> ) Local</td>
     </tr>
   </table>
 
   <div class="aviso">ATENDIMENTO EXTERNO NÃO AUTORIZADO SERÁ COBRADO O VALOR DA VISITA TÉCNICA – R$ 190,00</div>
 </div>
+</div>
 
 <script src="js/config.js"></script>
+<script src="js/folha.js"></script>
 <script>
 function formatarDataCurta(d) {
   if (!d) return '';
@@ -123,41 +101,23 @@ function formatarDataCurta(d) {
 
 let numeroOSAtual = '';
 
-function baixarPDF() {
-  const elemento = document.getElementById('folha');
-  const nomeArquivo = `OS_${numeroOSAtual || 'sem_numero'}.pdf`;
-  html2pdf().set({
-    margin: 10,
-    filename: nomeArquivo,
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  }).from(elemento).save();
-}
-
 async function carregarOSParaImpressao() {
   await protegerPagina();
-  const params = new URLSearchParams(window.location.search);
-  const osId = params.get('id');
-  if (!osId) { document.body.innerHTML = '<p style="padding:20px;">Nenhuma OS selecionada.</p>'; return; }
+  const osId = new URLSearchParams(location.search).get('id');
+  if (!osId) { semOS('Nenhuma OS selecionada.'); return; }
 
-  const { data: os } = await supabaseClient
+  const linhas = await consultar(supabaseClient
     .from('ordens_servico')
-    .select('*, clientes(nome, empresa, endereco, telefone), equipamentos(tipo, marca, capacidade, numero_serie)')
-    .eq('id', osId)
-    .single();
+    .select('*, clientes(*), equipamentos(tipo, marca, capacidade, numero_serie)')
+    .eq('id', osId).limit(1));
+  const os = linhas[0];
+  if (!os) { semOS('OS não encontrada.'); return; }
 
-  if (!os) { document.body.innerHTML = '<p style="padding:20px;">OS não encontrada.</p>'; return; }
-
-  document.getElementById('fNumeroOS').textContent = os.numero_os || '';
+  document.title = 'OS ' + (os.numero_os || '');
   numeroOSAtual = os.numero_os || '';
+  document.getElementById('fNumeroOS').textContent = os.numero_os || '';
   document.getElementById('fDataEntrada').textContent = formatarDataCurta(os.data_abertura);
   document.getElementById('fDataSaida').textContent = formatarDataCurta(os.data_conclusao);
-
-  document.getElementById('fClienteEmpresa').textContent = os.clientes?.empresa || '';
-  document.getElementById('fClienteEndereco').textContent = os.clientes?.endereco || '';
-  document.getElementById('fClienteNome').textContent = os.clientes?.nome || os.cliente_nome_texto || '';
-  document.getElementById('fClienteTelefone').textContent = os.clientes?.telefone || '';
 
   document.getElementById('fProduto').textContent = os.equipamentos?.tipo || '';
   document.getElementById('fMarca').textContent = os.equipamentos?.marca || '';
@@ -166,8 +126,17 @@ async function carregarOSParaImpressao() {
   document.getElementById('fOrcamento').textContent = os.orcamento || '';
   document.getElementById('fDefeito').textContent = os.descricao_defeito || '';
 
-  const { data: pecas } = await supabaseClient.from('os_pecas').select('nome_peca, quantidade').eq('os_id', osId);
-  document.getElementById('fPecas').textContent = (pecas || []).map(p => `${p.nome_peca} (x${p.quantidade})`).join(', ');
+  const pecas = await consultar(supabaseClient.from('os_pecas').select('nome_peca, quantidade').eq('os_id', osId).order('criado_em'));
+  document.getElementById('fPecas').textContent = pecas.map(p => `${p.nome_peca} (x${Number(p.quantidade)})`).join(', ');
+
+  // o que vem sozinho do sistema; cada campo ainda pode ser corrigido à mão na tela
+  const padroes = {
+    ...preencherClienteNaFolha(os),
+    ...(await lacresDaOSParaFolha(os.numero_os)),
+    tecnico: os.tecnico || '',
+    linha_1: os.servico_realizado || '',
+  };
+  iniciarCamposFolha(osId, os.campos_impressao, padroes);
 }
 
 carregarOSParaImpressao();

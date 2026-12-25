@@ -1,0 +1,86 @@
+/* Folha impressa da OS e do orçamento (mesmo modelo de papel da CTI) */
+* { box-sizing: border-box; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; margin: 0; padding: 20px; background: #fff; }
+body:not(.liberado) .folha, body:not(.liberado) .botoes { display: none; }
+
+.folha-rolagem { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.folha { max-width: 800px; min-width: 720px; margin: 0 auto; border: 2px solid #000; background: #fff; }
+table { width: 100%; border-collapse: collapse; }
+td, th { border: 1px solid #000; padding: 4px 6px; vertical-align: middle; }
+/* rótulos com largura fixa; os campos dividem o resto por igual */
+.folha > table { table-layout: fixed; }
+.folha td { overflow-wrap: anywhere; }
+.rotulo { font-weight: bold; width: 110px; background: #f5f5f5; }
+.rotulo-pequeno { font-weight: bold; width: 90px; background: #f5f5f5; }
+.titulo-secao { text-align: center; font-weight: bold; background: #eee; padding: 5px; }
+.cabecalho-topo td { border: none; }
+.logo-caixa { width: 55%; padding: 10px; }
+.logo-caixa .nome-cti { font-size: 26px; font-weight: 900; color: #cc0000; font-style: italic; }
+.logo-caixa .subnome { font-size: 11px; font-weight: bold; }
+.logo-caixa .slogan { font-size: 10px; font-style: italic; }
+.dados-entrada { width: 45%; }
+.dados-entrada td { border: 1px solid #000; }
+.dados-entrada .campo { font-weight: bold; white-space: nowrap; }
+.sem-quebra { white-space: nowrap; }
+.aviso { background: #fdd; color: #b00; font-weight: bold; text-align: center; padding: 6px; font-size: 11px; }
+.assinatura-linha td { height: 30px; }
+
+/* campos que podem ser preenchidos na tela */
+.editavel {
+  display: inline-block; min-width: 60px; min-height: 16px; border: none; border-bottom: 1px dotted #999;
+  font-family: Arial, Helvetica, sans-serif; font-size: 12px; padding: 1px 2px; background: transparent;
+}
+.folha td.editavel { display: table-cell; width: auto; min-width: 0; border: 1px solid #000; padding: 4px 6px; }
+.editavel:focus { outline: 2px solid #60a5fa; outline-offset: -1px; }
+/* coluna da direita (CNPJ, bairro, CEP, telefone): mais estreita, para sobrar espaço para nome e endereço */
+.folha td.col-curta { width: 190px; }
+
+/* itens do orçamento */
+.itens-tabela td.valor { width: 100px; text-align: right; }
+.linha-total td { font-weight: bold; font-size: 14px; background: #f5f5f5; }
+.input-item {
+  border: none; border-bottom: 1px dotted #999; width: 100%; font-family: Arial, Helvetica, sans-serif;
+  font-size: 12px; padding: 1px 2px; text-align: right; background: transparent;
+}
+.item-nome { display: block; width: 100%; min-height: 16px; text-align: left; white-space: pre-wrap; }
+button.remover-item { background: #dc2626; color: #fff; border: none; border-radius: 4px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+
+/* barra de botões (não sai no papel) */
+.botoes { max-width: 800px; margin: 16px auto; text-align: center; }
+.botoes button {
+  background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 6px;
+  font-size: 16px; min-height: 46px; cursor: pointer; margin: 0 6px 8px;
+}
+.botoes button:disabled { opacity: 0.6; cursor: wait; }
+.botoes .dica-folha { font-size: 14px; color: #374151; margin: 4px 0; line-height: 1.4; }
+.botoes .dica-folha a { color: #1d4ed8; }
+#estadoFolha { font-size: 14px; color: #065f46; min-height: 18px; margin: 2px 0 0; }
+
+/* nas folhas, os avisos ficam embaixo da tela: assim nunca tampam os botões de imprimir e baixar */
+#areaAvisos { position: fixed; bottom: 12px; left: 8px; right: 8px; z-index: 300; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.aviso-tela { pointer-events: auto; max-width: 640px; width: 100%; display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; font-size: 15px; box-shadow: 0 4px 14px rgba(0,0,0,0.2); }
+.aviso-tela.ok { background: #d1fae5; color: #065f46; }
+.aviso-tela.erro { background: #fee2e2; color: #991b1b; }
+.aviso-tela.alerta { background: #fef3c7; color: #92400e; }
+.aviso-tela button { background: transparent; border: none; color: inherit; font-size: 20px; cursor: pointer; }
+.login-box { max-width: 420px; margin: 40px auto; text-align: center; font-size: 16px; }
+.login-box button { background: #2563eb; color: #fff; border: none; padding: 12px 20px; border-radius: 6px; font-size: 16px; margin: 6px; }
+
+/* na tela, os campos que dá para preencher ficam levemente destacados (no papel e no PDF, não) */
+@media screen {
+  body:not(.gerando-pdf) .editavel { background: #fffbe6; }
+}
+.so-celular { display: none; }
+@media (max-width: 760px) { .so-celular { display: block; } }
+@media (max-width: 640px) { body { padding: 8px; } }
+/* margem do papel: 8 mm de cada lado (a folha foi desenhada para caber assim numa página A4) */
+@page { size: A4 portrait; margin: 8mm; }
+@media print {
+  #areaAvisos, .botoes, .no-print { display: none !important; }
+  .folha-rolagem { overflow: visible; }
+  .folha { min-width: 0; border: 1px solid #000; }
+  body { padding: 0; }
+  .editavel:focus { outline: none; }
+}
+body.gerando-pdf .no-print { display: none !important; }
+body.gerando-pdf .editavel:focus { outline: none; }

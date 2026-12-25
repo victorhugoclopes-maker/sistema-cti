@@ -1,0 +1,7 @@
+Bibliotecas de terceiros usadas pelo sistema. Ficam aqui dentro para o site
+não depender de outros servidores. Não altere estes arquivos.
+
+supabase.js              @supabase/supabase-js 2.121.0   licença MIT          https://github.com/supabase/supabase-js
+xlsx.full.min.js         SheetJS (xlsx) 0.18.5           licença Apache-2.0   https://sheetjs.com
+html2pdf.bundle.min.js   html2pdf.js 0.10.1              licença MIT          https://github.com/eKoopmans/html2pdf.js
+                         (inclui html2canvas e jsPDF, ambos licença MIT)

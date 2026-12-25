@@ -3,29 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Relatórios</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/lib/supabase.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html">Início</a>
-      <a href="clientes.html">Clientes</a>
-      <a href="os.html">Ordens de Serviço</a>
-      <a href="estoque.html">Estoque (Peças)</a>
-      <a href="estoque_balancas.html">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html">Vendas</a>
-      <a href="lacres.html">Lacres</a>
-      <a href="relatorios.html" class="ativo">Relatórios</a>
-      <a href="exportar.html">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
     <div class="card">
@@ -41,7 +29,7 @@
         </div>
         <div><label>Ano</label><input type="number" id="filtroAno" value="2026"></div>
       </div>
-      <button onclick="gerarRelatorio()">Gerar Relatório</button>
+      <button onclick="acao(this, gerarRelatorio)">Gerar Relatório</button>
     </div>
 
     <div id="resultadoRelatorio" style="display:none;">
@@ -85,134 +73,107 @@
 
 <script src="js/config.js"></script>
 <script>
-function moeda(v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ','); }
+// soma em centavos, pra não dar diferença de arredondamento
+function somar(lista, campo) {
+  return lista.reduce((soma, x) => soma + Math.round((parseFloat(x[campo]) || 0) * 100), 0) / 100;
+}
+
+// busca linhas de uma tabela filtrando por uma lista de ids, em blocos (lista grande não cabe num pedido só)
+async function buscarPorIds(tabela, colunas, campoId, ids) {
+  let tudo = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const bloco = ids.slice(i, i + 100);
+    tudo = tudo.concat(await buscarTudo(() => supabaseClient.from(tabela).select(colunas).in(campoId, bloco).order('id')));
+  }
+  return tudo;
+}
+
+function preencherTabela(idCorpo, linhas, colunasVazio, textoVazio) {
+  const tbody = document.getElementById(idCorpo);
+  tbody.innerHTML = '';
+  linhas.forEach(celulas => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = celulas.map(c => `<td>${esc(c)}</td>`).join('');
+    tbody.appendChild(tr);
+  });
+  if (linhas.length === 0) tbody.innerHTML = `<tr><td colspan="${colunasVazio}" class="vazio">${esc(textoVazio)}</td></tr>`;
+}
 
 async function gerarRelatorio() {
-  const mes = parseInt(document.getElementById('filtroMes').value);
-  const ano = parseInt(document.getElementById('filtroAno').value);
-  const inicio = `${ano}-${String(mes).padStart(2,'0')}-01`;
-  const ultimoDia = new Date(ano, mes, 0).getDate();
-  const fim = `${ano}-${String(mes).padStart(2,'0')}-${ultimoDia}`;
+  const mes = parseInt(document.getElementById('filtroMes').value, 10);
+  const ano = parseInt(document.getElementById('filtroAno').value, 10);
+  if (!(ano >= 2000 && ano <= 2100)) throw new Error('Confira o ano.');
+  const inicio = `${ano}-${String(mes).padStart(2, '0')}-01`;
+  const fim = `${ano}-${String(mes).padStart(2, '0')}-${String(new Date(ano, mes, 0).getDate()).padStart(2, '0')}`;
 
-  document.getElementById('resultadoRelatorio').style.display = 'block';
-
-  // OS concluídas no período
-  const { data: osPeriodo } = await supabaseClient
+  // OS abertas no período (o faturamento conta só as concluídas)
+  const osPeriodo = await buscarTudo(() => supabaseClient
     .from('ordens_servico')
-    .select('valor, cliente_id, clientes(nome), status, data_abertura')
-    .gte('data_abertura', inicio).lte('data_abertura', fim);
+    .select('id, valor, cliente_id, clientes(nome), status, data_abertura')
+    .gte('data_abertura', inicio).lte('data_abertura', fim).order('id'));
+  const totalOS = somar(osPeriodo.filter(os => os.status === 'concluida'), 'valor');
 
-  const osConcluidas = (osPeriodo || []).filter(os => os.status === 'concluida');
-  const totalOS = osConcluidas.reduce((soma, os) => soma + (parseFloat(os.valor) || 0), 0);
-  document.getElementById('totalOS').textContent = moeda(totalOS);
-
-  // Vendas no período
-  const { data: vendasPeriodo } = await supabaseClient
+  const vendasPeriodo = await buscarTudo(() => supabaseClient
     .from('vendas')
-    .select('valor_total, cliente_id, clientes(nome), empresa_id, empresas(nome), data_venda')
-    .gte('data_venda', inicio).lte('data_venda', fim);
+    .select('id, valor_total, cliente_id, clientes(nome), empresa_id, empresas(nome), data_venda')
+    .gte('data_venda', inicio).lte('data_venda', fim).order('id'));
+  const totalVendas = somar(vendasPeriodo, 'valor_total');
 
-  const totalVendas = (vendasPeriodo || []).reduce((soma, v) => soma + (parseFloat(v.valor_total) || 0), 0);
+  document.getElementById('totalOS').textContent = moeda(totalOS);
   document.getElementById('totalVendas').textContent = moeda(totalVendas);
-  document.getElementById('totalGeral').textContent = moeda(totalOS + totalVendas);
-  document.getElementById('ticketMedio').textContent = vendasPeriodo?.length ? moeda(totalVendas / vendasPeriodo.length) : moeda(0);
+  document.getElementById('totalGeral').textContent = moeda(Math.round((totalOS + totalVendas) * 100) / 100);
+  document.getElementById('ticketMedio').textContent = moeda(vendasPeriodo.length ? totalVendas / vendasPeriodo.length : 0);
 
   // Por empresa
   const porEmpresa = {};
-  (vendasPeriodo || []).forEach(v => {
+  vendasPeriodo.forEach(v => {
     const nome = v.empresas?.nome || 'Sem empresa';
-    if (!porEmpresa[nome]) porEmpresa[nome] = { qtd: 0, total: 0 };
+    if (!porEmpresa[nome]) porEmpresa[nome] = { qtd: 0, centavos: 0 };
     porEmpresa[nome].qtd++;
-    porEmpresa[nome].total += parseFloat(v.valor_total) || 0;
+    porEmpresa[nome].centavos += Math.round((parseFloat(v.valor_total) || 0) * 100);
   });
-  const tbodyEmpresa = document.getElementById('tabelaPorEmpresa');
-  tbodyEmpresa.innerHTML = '';
-  Object.entries(porEmpresa).forEach(([nome, dados]) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${nome}</td><td>${dados.qtd}</td><td>${moeda(dados.total)}</td>`;
-    tbodyEmpresa.appendChild(tr);
-  });
-  if (Object.keys(porEmpresa).length === 0) {
-    tbodyEmpresa.innerHTML = '<tr><td colspan="3" class="vazio">Nenhuma venda no período</td></tr>';
-  }
+  preencherTabela('tabelaPorEmpresa',
+    Object.entries(porEmpresa).map(([nome, d]) => [nome, d.qtd, moeda(d.centavos / 100)]), 3, 'Nenhuma venda no período');
 
   // Peças mais usadas (OS + vendas)
-  const { data: osIds } = { data: (osPeriodo || []).map(o => o.cliente_id) };
-  const idsOSPeriodo = (osPeriodo || []).length ? await supabaseClient
-    .from('ordens_servico').select('id').gte('data_abertura', inicio).lte('data_abertura', fim) : { data: [] };
-
   const pecasContagem = {};
-
-  if (idsOSPeriodo.data && idsOSPeriodo.data.length > 0) {
-    const { data: pecasOS } = await supabaseClient
-      .from('os_pecas').select('nome_peca, quantidade').in('os_id', idsOSPeriodo.data.map(o => o.id));
-    (pecasOS || []).forEach(p => {
-      const chave = p.nome_peca.trim().toLowerCase();
-      if (!pecasContagem[chave]) pecasContagem[chave] = { nome: p.nome_peca, qtd: 0, vezes: 0 };
-      pecasContagem[chave].qtd += parseFloat(p.quantidade) || 0;
-      pecasContagem[chave].vezes++;
-    });
-  }
-
-  const idsVendasPeriodo = (vendasPeriodo || []).map(v => v.venda_id || null);
-  if (vendasPeriodo && vendasPeriodo.length > 0) {
-    const { data: vendasComId } = await supabaseClient
-      .from('vendas').select('id').gte('data_venda', inicio).lte('data_venda', fim);
-    if (vendasComId && vendasComId.length > 0) {
-      const { data: itensVenda } = await supabaseClient
-        .from('vendas_itens').select('nome_item, quantidade').in('venda_id', vendasComId.map(v => v.id));
-      (itensVenda || []).forEach(item => {
-        const chave = item.nome_item.trim().toLowerCase();
-        if (!pecasContagem[chave]) pecasContagem[chave] = { nome: item.nome_item, qtd: 0, vezes: 0 };
-        pecasContagem[chave].qtd += parseFloat(item.quantidade) || 0;
-        pecasContagem[chave].vezes++;
-      });
-    }
-  }
-
-  const rankingPecas = Object.values(pecasContagem).sort((a, b) => b.qtd - a.qtd).slice(0, 10);
-  const tbodyPecas = document.getElementById('tabelaPecasMaisUsadas');
-  tbodyPecas.innerHTML = '';
-  rankingPecas.forEach(p => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${p.nome}</td><td>${p.qtd}</td><td>${p.vezes}</td>`;
-    tbodyPecas.appendChild(tr);
-  });
-  if (rankingPecas.length === 0) {
-    tbodyPecas.innerHTML = '<tr><td colspan="3" class="vazio">Nenhuma peça usada no período</td></tr>';
-  }
+  const contar = (nome, quantidade) => {
+    const chave = String(nome || '').trim().toLowerCase();
+    if (!chave) return;
+    if (!pecasContagem[chave]) pecasContagem[chave] = { nome, qtd: 0, vezes: 0 };
+    pecasContagem[chave].qtd += parseFloat(quantidade) || 0;
+    pecasContagem[chave].vezes++;
+  };
+  (await buscarPorIds('os_pecas', 'id, nome_peca, quantidade', 'os_id', osPeriodo.map(o => o.id))).forEach(p => contar(p.nome_peca, p.quantidade));
+  (await buscarPorIds('vendas_itens', 'id, nome_item, quantidade', 'venda_id', vendasPeriodo.map(v => v.id))).forEach(i => contar(i.nome_item, i.quantidade));
+  preencherTabela('tabelaPecasMaisUsadas',
+    Object.values(pecasContagem).sort((a, b) => b.qtd - a.qtd).slice(0, 10).map(p => [p.nome, Math.round(p.qtd * 100) / 100, p.vezes]),
+    3, 'Nenhuma peça usada no período');
 
   // Clientes com mais movimento
   const clientesContagem = {};
-  (osPeriodo || []).forEach(os => {
+  osPeriodo.forEach(os => {
     const nome = os.clientes?.nome || 'Sem cliente';
     if (!clientesContagem[nome]) clientesContagem[nome] = { os: 0, vendas: 0 };
     clientesContagem[nome].os++;
   });
-  (vendasPeriodo || []).forEach(v => {
+  vendasPeriodo.forEach(v => {
     const nome = v.clientes?.nome || 'Sem cliente';
     if (!clientesContagem[nome]) clientesContagem[nome] = { os: 0, vendas: 0 };
     clientesContagem[nome].vendas++;
   });
-  const rankingClientes = Object.entries(clientesContagem)
-    .sort((a, b) => (b[1].os + b[1].vendas) - (a[1].os + a[1].vendas)).slice(0, 10);
-  const tbodyClientes = document.getElementById('tabelaClientesTop');
-  tbodyClientes.innerHTML = '';
-  rankingClientes.forEach(([nome, dados]) => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${nome}</td><td>${dados.os}</td><td>${dados.vendas}</td>`;
-    tbodyClientes.appendChild(tr);
-  });
-  if (rankingClientes.length === 0) {
-    tbodyClientes.innerHTML = '<tr><td colspan="3" class="vazio">Nenhum movimento no período</td></tr>';
-  }
+  preencherTabela('tabelaClientesTop',
+    Object.entries(clientesContagem).sort((a, b) => (b[1].os + b[1].vendas) - (a[1].os + a[1].vendas)).slice(0, 10)
+      .map(([nome, d]) => [nome, d.os, d.vendas]), 3, 'Nenhum movimento no período');
+
+  document.getElementById('resultadoRelatorio').style.display = 'block';
 }
 
 (async () => {
-  await protegerPagina();
-  const hoje = new Date();
-  document.getElementById('filtroMes').value = hoje.getMonth() + 1;
-  document.getElementById('filtroAno').value = hoje.getFullYear();
+  await protegerPaginaAdmin();
+  const agora = new Date();
+  document.getElementById('filtroMes').value = agora.getMonth() + 1;
+  document.getElementById('filtroAno').value = agora.getFullYear();
 })();
 </script>
 </body>

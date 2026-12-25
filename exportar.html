@@ -3,43 +3,41 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Exportar Dados</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/lib/supabase.js"></script>
+<script src="js/lib/xlsx.full.min.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html">Início</a>
-      <a href="clientes.html">Clientes</a>
-      <a href="os.html">Ordens de Serviço</a>
-      <a href="estoque.html">Estoque (Peças)</a>
-      <a href="estoque_balancas.html">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html">Vendas</a>
-      <a href="lacres.html">Lacres</a>
-      <a href="relatorios.html">Relatórios</a>
-      <a href="exportar.html" class="ativo">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
     <div class="card">
+      <h2>💾 Cópia de segurança completa</h2>
+      <p class="dica">Baixa <b>um único arquivo do Excel com tudo</b> que está no sistema: clientes, equipamentos, OS, peças, estoque, vendas, lacres e usuários.
+        Faça isso uma vez por mês e guarde o arquivo num lugar seguro (pendrive, e-mail ou Google Drive). Se um dia acontecer algum problema, é com ele que se recupera tudo.</p>
+      <div class="acoes" style="margin-top:0;">
+        <button onclick="acao(this, baixarCopiaCompleta)">Baixar cópia completa</button>
+      </div>
+      <p class="dica" id="ultimaCopia" style="margin:10px 0 0;"></p>
+    </div>
+
+    <div class="card">
       <h2>Exportar Dados para Excel</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:16px;">
+      <p class="dica">
         Baixa uma planilha .xlsx com os dados atuais do sistema. Útil pra backup, ou pra analisar/compartilhar fora do sistema.
       </p>
       <div class="acoes" style="flex-direction:column;align-items:stretch;gap:10px;">
-        <button onclick="exportarClientes()">📋 Exportar Clientes</button>
-        <button onclick="exportarEquipamentos()">⚖️ Exportar Balanças / Equipamentos</button>
-        <button onclick="exportarOS()">🔧 Exportar Ordens de Serviço</button>
-        <button onclick="exportarEstoque()">📦 Exportar Estoque de Peças</button>
-        <button onclick="exportarVendas()">💰 Exportar Vendas / Notas</button>
+        <button onclick="acao(this, exportarClientes)">📋 Exportar Clientes</button>
+        <button onclick="acao(this, exportarEquipamentos)">⚖️ Exportar Balanças / Equipamentos</button>
+        <button onclick="acao(this, exportarOS)">🔧 Exportar Ordens de Serviço</button>
+        <button onclick="acao(this, exportarEstoque)">📦 Exportar Estoque de Peças</button>
+        <button onclick="acao(this, exportarVendas)">💰 Exportar Vendas / Notas</button>
       </div>
     </div>
   </div>
@@ -48,73 +46,118 @@
 <script>
 function baixarPlanilha(dados, nomeArquivo, nomeAba) {
   if (!dados || dados.length === 0) {
-    alert('Não há dados para exportar ainda.');
+    avisar('Não há dados para exportar ainda.', 'alerta');
     return;
   }
   const ws = XLSX.utils.json_to_sheet(dados);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, nomeAba);
   XLSX.writeFile(wb, nomeArquivo);
+  avisar(`${dados.length} linha(s) exportada(s) para ${nomeArquivo}.`);
 }
 
+// Todas as exportações buscam TODAS as linhas (de 1000 em 1000), não só as primeiras.
 async function exportarClientes() {
-  const { data } = await supabaseClient.from('clientes').select('nome, empresa, telefone, endereco, observacoes, criado_em');
-  const formatado = (data || []).map(c => ({
-    Nome: c.nome, Empresa: c.empresa, Telefone: c.telefone, Endereço: c.endereco,
+  const data = await buscarTudo(() => supabaseClient.from('clientes').select('*').order('nome').order('id'));
+  baixarPlanilha(data.map(c => ({
+    Nome: c.nome, Empresa: c.empresa, CNPJ: c.cnpj, Celular: c.telefone, Telefone: c.telefone2, 'E-mail': c.email,
+    Endereço: c.endereco, Bairro: c.bairro, Cidade: c.cidade, CEP: c.cep,
     Observações: c.observacoes, 'Cadastrado em': c.criado_em?.split('T')[0]
-  }));
-  baixarPlanilha(formatado, 'clientes.xlsx', 'Clientes');
+  })), 'clientes.xlsx', 'Clientes');
 }
 
 async function exportarEquipamentos() {
-  const { data } = await supabaseClient.from('equipamentos').select('tipo, marca, modelo, numero_serie, capacidade, ultima_calibracao, proxima_calibracao, clientes(nome)');
-  const formatado = (data || []).map(e => ({
+  const data = await buscarTudo(() => supabaseClient.from('equipamentos').select('id, tipo, marca, modelo, numero_serie, capacidade, ultima_calibracao, proxima_calibracao, clientes(nome)').order('id'));
+  baixarPlanilha(data.map(e => ({
     Cliente: e.clientes?.nome || '', Tipo: e.tipo, Marca: e.marca, Modelo: e.modelo,
     'Nº Série': e.numero_serie, Capacidade: e.capacidade,
     'Última Calibração': e.ultima_calibracao, 'Próxima Revisão': e.proxima_calibracao
-  }));
-  baixarPlanilha(formatado, 'balancas_equipamentos.xlsx', 'Equipamentos');
+  })), 'balancas_equipamentos.xlsx', 'Equipamentos');
 }
 
 async function exportarOS() {
-  const { data } = await supabaseClient.from('ordens_servico').select('numero_os, orcamento, status, valor, data_abertura, data_conclusao, descricao_defeito, causa, servico_realizado, clientes(nome)');
-  const formatado = (data || []).map(os => ({
-    'Nº OS': os.numero_os, Orçamento: os.orcamento, Cliente: os.clientes?.nome || '',
-    Status: os.status, Valor: os.valor, 'Data Abertura': os.data_abertura, 'Data Conclusão': os.data_conclusao,
+  const data = await buscarTudo(() => supabaseClient.from('ordens_servico').select('id, numero_os, orcamento, status, valor, mao_de_obra, tecnico, calibracao, data_abertura, data_conclusao, descricao_defeito, causa, servico_realizado, cliente_nome_texto, clientes(nome)').order('data_abertura').order('id'));
+  baixarPlanilha(data.map(os => ({
+    'Nº OS': os.numero_os, Orçamento: os.orcamento, Cliente: os.clientes?.nome || os.cliente_nome_texto || '',
+    Status: os.status, Valor: os.valor, 'Mão de obra': os.mao_de_obra, Técnico: os.tecnico, Calibração: os.calibracao ? 'Sim' : '',
+    'Data Abertura': os.data_abertura, 'Data Conclusão': os.data_conclusao,
     'Descrição Defeito': os.descricao_defeito, Causa: os.causa, 'Serviço Realizado': os.servico_realizado
-  }));
-  baixarPlanilha(formatado, 'ordens_servico.xlsx', 'Ordens de Serviço');
+  })), 'ordens_servico.xlsx', 'Ordens de Serviço');
 }
 
 async function exportarEstoque() {
-  const { data } = await supabaseClient.from('pecas').select('codigo, nome, unidade, quantidade, preco_custo, preco_venda, estoque_minimo');
-  const formatado = (data || []).map(p => ({
+  const data = await buscarTudo(() => supabaseClient.from('pecas').select('id, codigo, nome, unidade, quantidade, quantidade_carro, estoque_ideal_carro, preco_custo, preco_venda, estoque_minimo').order('nome').order('id'));
+  baixarPlanilha(data.map(p => ({
     Código: p.codigo, Nome: p.nome, Unidade: p.unidade, Quantidade: p.quantidade,
+    'No carro': p.quantidade_carro, 'Meta do carro': p.estoque_ideal_carro,
     'Preço Custo': p.preco_custo, 'Preço Venda': p.preco_venda, 'Estoque Mínimo': p.estoque_minimo
-  }));
-  baixarPlanilha(formatado, 'estoque_pecas.xlsx', 'Estoque');
+  })), 'estoque_pecas.xlsx', 'Estoque');
 }
 
 async function exportarVendas() {
-  const { data: vendas } = await supabaseClient.from('vendas').select('numero_venda, data_venda, valor_total, numero_nf, observacoes, clientes(nome), empresas(nome)');
-  const { data: itens } = await supabaseClient.from('vendas_itens').select('venda_id, nome_item, quantidade, valor_unitario');
+  const vendas = await buscarTudo(() => supabaseClient.from('vendas').select('id, numero_venda, data_venda, valor_total, numero_nf, observacoes, clientes(nome), empresas(nome)').order('data_venda').order('id'));
+  if (vendas.length === 0) { avisar('Não há vendas para exportar ainda.', 'alerta'); return; }
+  const itens = await buscarTudo(() => supabaseClient.from('vendas_itens').select('id, venda_id, nome_item, quantidade, valor_unitario').order('id'));
+  const numeroDaVenda = {};
+  vendas.forEach(v => { numeroDaVenda[v.id] = v.numero_venda; });
 
-  const formatadoVendas = (vendas || []).map(v => ({
+  const ws1 = XLSX.utils.json_to_sheet(vendas.map(v => ({
     'Nº Venda': v.numero_venda, Empresa: v.empresas?.nome || '', Cliente: v.clientes?.nome || '',
     Data: v.data_venda, Total: v.valor_total, 'Nº NF': v.numero_nf || '', Observações: v.observacoes
-  }));
-
-  const ws1 = XLSX.utils.json_to_sheet(formatadoVendas);
-  const ws2 = XLSX.utils.json_to_sheet((itens || []).map(i => ({
-    Item: i.nome_item, Quantidade: i.quantidade, 'Valor Unitário': i.valor_unitario
+  })));
+  const ws2 = XLSX.utils.json_to_sheet(itens.map(i => ({
+    'Nº Venda': numeroDaVenda[i.venda_id] || '', Item: i.nome_item, Quantidade: i.quantidade, 'Valor Unitário': i.valor_unitario
   })));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws1, 'Vendas');
   XLSX.utils.book_append_sheet(wb, ws2, 'Itens Vendidos');
   XLSX.writeFile(wb, 'vendas_notas.xlsx');
+  avisar(`${vendas.length} venda(s) exportada(s) para vendas_notas.xlsx.`);
 }
 
-(async () => { await protegerPagina(); })();
+// ============================================
+// CÓPIA DE SEGURANÇA COMPLETA (todas as tabelas, uma aba para cada)
+// ============================================
+const TABELAS_DA_COPIA = [
+  ['clientes', 'Clientes'], ['equipamentos', 'Equipamentos'], ['ordens_servico', 'OS'], ['os_pecas', 'Pecas das OS'],
+  ['pecas', 'Estoque de pecas'], ['movimentacoes_estoque', 'Movimentacoes'], ['empresas', 'Empresas'],
+  ['vendas', 'Vendas'], ['vendas_itens', 'Itens das vendas'], ['balancas_estoque', 'Estoque de balancas'],
+  ['etiquetas_estoque', 'Estoque de etiquetas'], ['lacres_pacotes', 'Pacotes de lacres'], ['lacres_usados', 'Lacres usados'],
+  ['frases_rapidas', 'Frases prontas'], ['perfis', 'Usuarios'], ['lixeira', 'Lixeira'],
+];
+
+// O Excel aceita no máximo 32.767 letras por célula; objetos viram texto
+function paraCelula(valor) {
+  if (valor === null || valor === undefined) return '';
+  const texto = typeof valor === 'object' ? JSON.stringify(valor) : valor;
+  return typeof texto === 'string' && texto.length > 32000 ? texto.slice(0, 32000) + ' [cortado]' : texto;
+}
+
+function mostrarUltimaCopia() {
+  const data = lerLocal('cti_ultima_copia');
+  document.getElementById('ultimaCopia').textContent = data
+    ? `Última cópia baixada neste aparelho: ${formatarData(data)}.`
+    : 'Ainda não foi baixada nenhuma cópia neste aparelho.';
+}
+
+async function baixarCopiaCompleta() {
+  const wb = XLSX.utils.book_new();
+  let totalLinhas = 0;
+  for (const [tabela, aba] of TABELAS_DA_COPIA) {
+    const linhas = await buscarTudo(() => supabaseClient.from(tabela).select('*').order('id'));
+    totalLinhas += linhas.length;
+    const limpas = linhas.map(l => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, paraCelula(v)])));
+    const ws = limpas.length ? XLSX.utils.json_to_sheet(limpas) : XLSX.utils.aoa_to_sheet([['(vazio)']]);
+    XLSX.utils.book_append_sheet(wb, ws, aba);
+  }
+  const nome = `copia_cti_${hoje()}.xlsx`;
+  XLSX.writeFile(wb, nome);
+  guardarLocal('cti_ultima_copia', hoje());
+  mostrarUltimaCopia();
+  avisar(`Cópia completa baixada: ${nome} (${totalLinhas.toLocaleString('pt-BR')} linhas). Guarde esse arquivo num lugar seguro.`);
+}
+
+(async () => { await protegerPaginaAdmin(); mostrarUltimaCopia(); })();
 </script>
 </body>
 </html>

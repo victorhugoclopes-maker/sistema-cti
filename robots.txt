@@ -1,0 +1,4 @@
+# Sistema interno. Todas as páginas já avisam os buscadores para não listar (noindex),
+# por isso a leitura fica liberada aqui: é assim que o aviso chega até eles.
+User-agent: *
+Allow: /

@@ -3,121 +3,119 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Clientes</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/lib/supabase.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html">Início</a>
-      <a href="clientes.html" class="ativo">Clientes</a>
-      <a href="os.html">Ordens de Serviço</a>
-      <a href="estoque.html">Estoque (Peças)</a>
-      <a href="estoque_balancas.html">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html">Vendas</a>
-      <a href="lacres.html">Lacres</a>
-      <a href="relatorios.html">Relatórios</a>
-      <a href="exportar.html">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
-    <div class="card">
-      <h2>Importar Clientes de Planilha</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+    <div class="card" id="cardLista">
+      <h2>Clientes</h2>
+      <input type="search" id="buscaCliente" placeholder="🔍 Nome, empresa, telefone, CNPJ, bairro ou nº de série..." aria-label="Buscar cliente" autocomplete="off">
+      <p class="dica" id="resumoLista">Toque no cliente para ver a ficha, os equipamentos e abrir uma OS.</p>
+      <table class="lista">
+        <thead><tr><th>Nome</th><th>Empresa</th><th>Telefone</th><th>Equipamentos</th></tr></thead>
+        <tbody id="tabelaClientes"><tr><td colspan="4" class="vazio">Carregando...</td></tr></tbody>
+      </table>
+      <div class="acoes">
+        <button class="secundario" id="btnMaisClientes" style="display:none;" onclick="acao(this, () => carregarClientes(false))">Mostrar mais</button>
+        <button onclick="novoCliente()">＋ Cliente novo</button>
+      </div>
+    </div>
+
+    <div class="card" id="cardForm">
+      <h2 id="tituloForm">Novo Cliente</h2>
+      <div class="contatos-cliente" id="contatosCliente" style="display:none;"></div>
+      <input type="hidden" id="clienteId">
+      <p class="dica">Só o nome é obrigatório. O que estiver preenchido sai sozinho na folha da OS e do orçamento.</p>
+      <div class="form-grid">
+        <div><label for="nome">Nome (pessoa de contato ou nome da loja)</label><input id="nome" autocomplete="off"></div>
+        <div><label for="empresa">Empresa (razão social)</label><input id="empresa" autocomplete="off"></div>
+        <div><label for="cnpj">CNPJ ou CPF</label><input id="cnpj" inputmode="numeric" autocomplete="off" placeholder="Só se tiver"></div>
+        <div><label for="telefone">Celular / WhatsApp (com DDD)</label><input id="telefone" inputmode="tel" autocomplete="off" placeholder="(21) 99999-9999"></div>
+        <div><label for="telefone2">Telefone fixo</label><input id="telefone2" inputmode="tel" autocomplete="off"></div>
+        <div><label for="email">E-mail</label><input id="email" type="email" inputmode="email" autocomplete="off"></div>
+        <div><label for="endereco">Endereço (rua e número)</label><input id="endereco" autocomplete="off"></div>
+        <div><label for="bairro">Bairro</label><input id="bairro" autocomplete="off"></div>
+        <div><label for="cidade">Cidade / UF</label><input id="cidade" autocomplete="off" placeholder="Rio de Janeiro - RJ"></div>
+        <div><label for="cep">CEP</label><input id="cep" inputmode="numeric" autocomplete="off"></div>
+      </div>
+      <label for="observacoes">Observações</label>
+      <textarea id="observacoes"></textarea>
+      <p class="dica" id="avisoAproveitado" style="display:none;"></p>
+      <div class="acoes">
+        <button onclick="acao(this, salvarCliente)">Salvar cliente</button>
+        <button class="secundario" onclick="novoCliente()">Limpar</button>
+        <button id="btnNovaOS" style="display:none;" onclick="abrirOSParaCliente()">＋ Nova OS para este cliente</button>
+        <button class="perigo" id="btnExcluirCliente" style="display:none;" onclick="acao(this, excluirCliente)">Excluir cliente</button>
+      </div>
+    </div>
+
+    <div class="card" id="cardEquipamentos" style="display:none;">
+      <h2>Equipamentos de <span id="nomeClienteSelecionado"></span></h2>
+      <table class="lista">
+        <thead><tr><th>Equipamento</th><th>Série</th><th>Próxima revisão</th><th></th></tr></thead>
+        <tbody id="tabelaEquipamentos"></tbody>
+      </table>
+
+      <h2 style="margin-top:20px;" id="tituloEquipamento">Adicionar equipamento</h2>
+      <input type="hidden" id="equipamentoId">
+      <div class="form-grid">
+        <div><label for="eqTipo">Tipo</label><input id="eqTipo" placeholder="Balança"></div>
+        <div><label for="eqMarca">Marca</label><input id="eqMarca"></div>
+        <div><label for="eqModelo">Modelo</label><input id="eqModelo"></div>
+        <div><label for="eqSerie">Nº de Série</label><input id="eqSerie" autocomplete="off"></div>
+        <div><label for="eqCapacidade">Capacidade</label><input id="eqCapacidade" placeholder="15kg"></div>
+        <div><label for="eqUltimaCalib">Última calibração</label><input type="date" id="eqUltimaCalib"></div>
+      </div>
+      <p class="dica" style="margin:-6px 0 10px;">A próxima revisão é calculada sozinha (1 ano depois da última calibração).</p>
+      <div class="acoes">
+        <button id="btnSalvarEquip" onclick="acao(this, salvarEquipamento)">Salvar equipamento</button>
+        <button class="secundario" onclick="limparFormEquipamento()">Limpar</button>
+      </div>
+    </div>
+
+    <div class="card" id="cardTimeline" style="display:none;">
+      <h2>Histórico de <span id="nomeClienteTimeline"></span></h2>
+      <p class="dica">OS e vendas desse cliente, da mais recente para a mais antiga. Toque numa OS para abrir.</p>
+      <div id="listaTimeline"></div>
+    </div>
+
+    <details class="card so-admin">
+      <summary>Importar clientes de planilha</summary>
+      <p class="dica">
         Aceita arquivos .xlsx ou .csv. A primeira linha deve ter os nomes das colunas —
-        o sistema reconhece automaticamente colunas como <b>nome</b>, <b>empresa</b>, <b>telefone</b>, <b>endereço</b> e <b>observações</b> (não precisa ser exatamente nessa ordem).
+        o sistema reconhece colunas como <b>nome</b>, <b>empresa</b>, <b>CNPJ</b>, <b>telefone</b>, <b>celular</b>, <b>e-mail</b>, <b>endereço</b>, <b>CEP</b> e <b>observações</b> (não precisa ser nessa ordem).
+        Importar a mesma planilha duas vezes repete os clientes.
       </p>
       <input type="file" id="planilhaInput" accept=".xlsx,.xls,.csv">
       <div class="acoes">
         <button onclick="processarPlanilha()">Ler Planilha</button>
       </div>
-    </div>
-
-    <div class="card" id="previewImportCard" style="display:none;">
-      <h2>Confirme os clientes encontrados</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoImport"></p>
-      <table>
-        <thead><tr><th>Nome</th><th>Empresa</th><th>Telefone</th><th>Endereço</th></tr></thead>
-        <tbody id="tabelaPreviewImport"></tbody>
-      </table>
-      <div class="acoes">
-        <button onclick="confirmarImportClientes()">Importar todos</button>
-        <button class="secundario" onclick="document.getElementById('previewImportCard').style.display='none'">Cancelar</button>
+      <div id="previewImportCard" style="display:none;margin-top:16px;">
+        <h2>Confirme os clientes encontrados</h2>
+        <p class="dica" id="resumoImport"></p>
+        <table>
+          <thead><tr><th>Nome</th><th>Empresa</th><th>Telefone</th><th>Endereço</th></tr></thead>
+          <tbody id="tabelaPreviewImport"></tbody>
+        </table>
+        <div class="acoes">
+          <button onclick="acao(this, confirmarImportClientes)">Importar todos</button>
+          <button class="secundario" onclick="document.getElementById('previewImportCard').style.display='none'">Cancelar</button>
+        </div>
       </div>
-    </div>
-
-    <div class="card">
-      <h2>⚠️ Zona de Perigo</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
-        Remove TODOS os clientes cadastrados (e os equipamentos vinculados a eles). Não afeta OS, vendas ou estoque já registrados. Essa ação não pode ser desfeita.
-      </p>
-      <button class="perigo" onclick="iniciarRemocaoTodosClientes()">🗑️ Remover TODOS os clientes</button>
-    </div>
-
-    <div class="card">
-      <h2 id="tituloForm">Novo Cliente</h2>
-      <input type="hidden" id="clienteId">
-      <div class="form-grid">
-        <div><label>Nome</label><input id="nome"></div>
-        <div><label>Empresa</label><input id="empresa"></div>
-        <div><label>Telefone</label><input id="telefone"></div>
-        <div><label>Endereço</label><input id="endereco"></div>
-      </div>
-      <label>Observações</label>
-      <textarea id="observacoes"></textarea>
-      <div class="acoes">
-        <button onclick="salvarCliente()">Salvar</button>
-        <button class="secundario" onclick="limparForm()">Limpar</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Clientes Cadastrados</h2>
-      <input type="text" id="buscaCliente" placeholder="🔍 Buscar por nome, empresa ou telefone..." oninput="filtrarClientes()" style="margin-bottom:14px;">
-      <table>
-        <thead><tr><th>Nome</th><th>Empresa</th><th>Telefone</th><th>Equipamentos</th></tr></thead>
-        <tbody id="tabelaClientes"></tbody>
-      </table>
-    </div>
-
-    <div class="card" id="cardEquipamentos" style="display:none;">
-      <h2>Equipamentos de <span id="nomeClienteSelecionado"></span></h2>
-      <input type="hidden" id="equipamentoId">
-      <div class="form-grid">
-        <div><label>Tipo</label><input id="eqTipo" placeholder="Balança"></div>
-        <div><label>Marca</label><input id="eqMarca"></div>
-        <div><label>Modelo</label><input id="eqModelo"></div>
-        <div><label>Nº de Série</label><input id="eqSerie"></div>
-        <div><label>Capacidade</label><input id="eqCapacidade" placeholder="15kg"></div>
-        <div><label>Última Calibração</label><input type="date" id="eqUltimaCalib"></div>
-      </div>
-      <p style="font-size:12px;color:#6b7280;margin:-6px 0 10px;">A próxima revisão é calculada automaticamente (1 ano após a última calibração).</p>
-      <div class="acoes">
-        <button onclick="salvarEquipamento()">Adicionar Equipamento</button>
-      </div>
-      <table style="margin-top:16px;">
-        <thead><tr><th>Tipo</th><th>Marca/Modelo</th><th>Série</th><th>Próxima Revisão</th><th></th></tr></thead>
-        <tbody id="tabelaEquipamentos"></tbody>
-      </table>
-    </div>
-
-    <div class="card" id="cardTimeline" style="display:none;">
-      <h2>Timeline de <span id="nomeClienteTimeline"></span></h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;">Histórico completo de OS e vendas desse cliente, mais recente primeiro.</p>
-      <div id="listaTimeline"></div>
-    </div>
+    </details>
   </div>
 
-<div id="modalHistoricoEquipamento" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:100;">
-  <div style="background:white;max-width:600px;margin:60px auto;padding:20px;border-radius:8px;max-height:70vh;overflow-y:auto;">
+<div id="modalHistoricoEquipamento" class="modal-fundo">
+  <div class="modal-caixa">
     <h2 id="tituloHistoricoEquipamento">Histórico do Equipamento</h2>
     <div id="listaHistoricoEquipamento"></div>
     <button class="secundario" onclick="document.getElementById('modalHistoricoEquipamento').style.display='none'" style="margin-top:14px;">Fechar</button>
@@ -126,9 +124,11 @@
 
 <script src="js/config.js"></script>
 <script>
+// ============================================
+// IMPORTAÇÃO DE PLANILHA (só administrador)
+// ============================================
 let clientesParaImportar = [];
 
-// Mapeia possíveis nomes de coluna para o campo interno
 const MAPA_COLUNAS = {
   nome: ['nome', 'cliente', 'razao social', 'razão social', 'nome do cliente', 'rede', 'rede / grupo', 'rede/grupo', 'grupo'],
   nomeFilial: ['nome da filial', 'filial', 'unidade', 'loja'],
@@ -145,92 +145,70 @@ const MAPA_COLUNAS = {
   observacoes: ['observacoes', 'observações', 'obs', 'notas'],
 };
 
-function normalizarTexto(texto) {
-  return texto.trim().toLowerCase();
-}
-
 function identificarColuna(cabecalho) {
-  const c = normalizarTexto(cabecalho);
+  const c = String(cabecalho).trim().toLowerCase();
   for (const [campo, opcoes] of Object.entries(MAPA_COLUNAS)) {
     if (opcoes.includes(c)) return campo;
   }
   return null;
 }
 
-function processarPlanilha() {
+async function processarPlanilha() {
   const input = document.getElementById('planilhaInput');
-  if (!input.files.length) { alert('Selecione um arquivo primeiro'); return; }
+  if (!input.files.length) { avisar('Selecione um arquivo primeiro.', 'alerta'); return; }
+  await carregarBiblioteca('js/lib/xlsx.full.min.js');
 
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
       const workbook = XLSX.read(e.target.result, { type: 'array' });
-
-      // Procura a primeira aba que tenha uma coluna de nome reconhecível
-      // (planilhas com várias abas, tipo "Todos os Clientes", "Resumo", etc.)
       let linhas = null;
       let mapeamento = null;
 
       for (const nomeAba of workbook.SheetNames) {
-        const aba = workbook.Sheets[nomeAba];
-        const linhasAba = XLSX.utils.sheet_to_json(aba, { defval: '' });
+        const linhasAba = XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba], { defval: '' });
         if (linhasAba.length === 0) continue;
-
-        const cabecalhos = Object.keys(linhasAba[0]);
         const mapa = {};
-        cabecalhos.forEach(cab => {
+        Object.keys(linhasAba[0]).forEach(cab => {
           const campo = identificarColuna(cab);
           if (campo && !mapa[campo]) mapa[campo] = cab;
         });
-
-        if (mapa.nome) {
-          linhas = linhasAba;
-          mapeamento = mapa;
-          break;
-        }
+        if (mapa.nome) { linhas = linhasAba; mapeamento = mapa; break; }
       }
 
       if (!linhas || !mapeamento) {
         throw new Error('Não encontrei uma coluna de nome/rede do cliente em nenhuma aba da planilha. Verifique se a primeira linha tem os títulos das colunas.');
       }
 
+      const celula = (linha, campo) => mapeamento[campo] ? (linha[mapeamento[campo]] ?? '').toString().trim() : '';
+
       clientesParaImportar = linhas
         .map(linha => {
-          const nomeBase = (linha[mapeamento.nome] || '').toString().trim();
-          const filial = mapeamento.nomeFilial ? (linha[mapeamento.nomeFilial] || '').toString().trim() : '';
-          const nomeFinal = filial ? `${nomeBase} - ${filial}` : nomeBase;
-
-          const telefone = mapeamento.celular && linha[mapeamento.celular]
-            ? linha[mapeamento.celular].toString().trim()
-            : (mapeamento.telefone ? (linha[mapeamento.telefone] || '').toString().trim() : '');
-
-          // Junta informações extras (e-mail, CEP, última OS, local de atendimento) nas observações
+          const nomeBase = celula(linha, 'nome');
+          const filial = celula(linha, 'nomeFilial');
           const extras = [];
-          if (mapeamento.contatoPessoa && linha[mapeamento.contatoPessoa]) extras.push(`Contato: ${linha[mapeamento.contatoPessoa]}`);
-          if (mapeamento.email && linha[mapeamento.email]) extras.push(`E-mail: ${linha[mapeamento.email]}`);
-          if (mapeamento.cep && linha[mapeamento.cep]) extras.push(`CEP: ${linha[mapeamento.cep]}`);
-          if (mapeamento.ultimaOS && linha[mapeamento.ultimaOS]) extras.push(`Última OS: ${linha[mapeamento.ultimaOS]}`);
-          if (mapeamento.localAtendimento && linha[mapeamento.localAtendimento]) extras.push(`Local: ${linha[mapeamento.localAtendimento]}`);
-          const observacoesBase = mapeamento.observacoes ? (linha[mapeamento.observacoes] || '').toString().trim() : '';
-          const observacoesFinal = [observacoesBase, ...extras].filter(Boolean).join(' | ');
-
-          const razaoSocial = mapeamento.empresa ? (linha[mapeamento.empresa] || '').toString().trim() : '';
-          const cnpj = mapeamento.cnpj ? (linha[mapeamento.cnpj] || '').toString().trim() : '';
-          const empresaFinal = cnpj ? `${razaoSocial} — ${cnpj}` : razaoSocial;
-
+          if (celula(linha, 'contatoPessoa')) extras.push(`Contato: ${celula(linha, 'contatoPessoa')}`);
+          if (celula(linha, 'ultimaOS')) extras.push(`Última OS: ${celula(linha, 'ultimaOS')}`);
+          if (celula(linha, 'localAtendimento')) extras.push(`Local: ${celula(linha, 'localAtendimento')}`);
+          const celular = celula(linha, 'celular');
+          const telefone = celula(linha, 'telefone');
           return {
-            nome: nomeFinal,
-            empresa: empresaFinal,
-            telefone,
-            endereco: mapeamento.endereco ? (linha[mapeamento.endereco] || '').toString().trim() : '',
-            observacoes: observacoesFinal,
+            nome: filial ? `${nomeBase} - ${filial}` : nomeBase,
+            empresa: celula(linha, 'empresa'),
+            cnpj: celula(linha, 'cnpj') || null,
+            telefone: celular || telefone,
+            telefone2: celular && telefone && telefone !== celular ? telefone : null,
+            email: celula(linha, 'email') || null,
+            cep: celula(linha, 'cep') || null,
+            endereco: celula(linha, 'endereco'),
+            observacoes: [celula(linha, 'observacoes'), ...extras].filter(Boolean).join(' | '),
           };
         })
         .filter(c => c.nome && !c.nome.includes('▶') && (c.empresa || c.telefone || c.endereco));
 
       exibirPreviewImport();
     } catch (err) {
-      alert('Erro ao ler a planilha: ' + err.message);
+      avisar('Erro ao ler a planilha: ' + mensagemDeErro(err), 'erro');
     }
   };
   reader.readAsArrayBuffer(input.files[0]);
@@ -238,132 +216,168 @@ function processarPlanilha() {
 
 function exibirPreviewImport() {
   document.getElementById('previewImportCard').style.display = 'block';
-  document.getElementById('resumoImport').textContent = `${clientesParaImportar.length} cliente(s) encontrado(s) na planilha.`;
+  document.getElementById('resumoImport').textContent = `${clientesParaImportar.length} cliente(s) encontrado(s) na planilha.` +
+    (clientesParaImportar.length > 300 ? ' A prévia mostra os 300 primeiros, mas todos serão importados.' : '');
   const tbody = document.getElementById('tabelaPreviewImport');
   tbody.innerHTML = '';
-  clientesParaImportar.forEach(c => {
+  clientesParaImportar.slice(0, 300).forEach(c => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${c.nome}</td><td>${c.empresa || '-'}</td><td>${c.telefone || '-'}</td><td>${c.endereco || '-'}</td>`;
+    tr.innerHTML = `<td>${esc(c.nome)}</td><td>${esc(c.empresa || '-')}</td><td>${esc(c.telefone || '-')}</td><td>${esc(c.endereco || '-')}</td>`;
     tbody.appendChild(tr);
   });
 }
 
 async function confirmarImportClientes() {
   if (clientesParaImportar.length === 0) return;
-  const { error } = await supabaseClient.from('clientes').insert(clientesParaImportar);
-  if (error) {
-    alert('Erro ao importar: ' + error.message);
-    return;
+  for (let i = 0; i < clientesParaImportar.length; i += 500) {
+    await consultar(supabaseClient.from('clientes').insert(clientesParaImportar.slice(i, i + 500)));
   }
-  alert(`${clientesParaImportar.length} cliente(s) importado(s) com sucesso!`);
+  avisar(`${clientesParaImportar.length} cliente(s) importado(s) com sucesso!`);
   document.getElementById('previewImportCard').style.display = 'none';
   document.getElementById('planilhaInput').value = '';
   clientesParaImportar = [];
-  carregarClientes();
+  await carregarClientes(true);
 }
 
-async function iniciarRemocaoTodosClientes() {
-  const totalAtual = todosClientesCache.length;
-  if (totalAtual === 0) { alert('Não há clientes cadastrados.'); return; }
-
-  const primeiraConfirmacao = confirm(
-    `Isso vai apagar TODOS os ${totalAtual} clientes cadastrados (e os equipamentos deles). Essa ação NÃO pode ser desfeita. Tem certeza que quer continuar?`
-  );
-  if (!primeiraConfirmacao) return;
-
-  const textoDigitado = prompt('Pra confirmar de vez, digite REMOVER (em maiúsculas) e clique OK:');
-  if (textoDigitado !== 'REMOVER') {
-    alert('Cancelado. Nenhum cliente foi removido.');
-    return;
-  }
-
-  const { error } = await supabaseClient.from('clientes').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-  if (error) {
-    alert('Erro ao remover clientes: ' + error.message);
-    return;
-  }
-  alert('Todos os clientes foram removidos.');
-  carregarClientes();
-}
-
+// ============================================
+// LISTA DE CLIENTES (busca no banco, 50 por vez)
+// ============================================
+const CLIENTES_POR_PAGINA = 20;
+let clientesMostrados = 0;
+let pedidoLista = 0;
 let clienteAtualId = null;
 
-let todosClientesCache = [];
+async function carregarClientes(doInicio = true) {
+  const meuPedido = ++pedidoLista;
+  if (doInicio) clientesMostrados = 0;
+  const lista = await consultar(supabaseClient.rpc('buscar_clientes', {
+    p_termo: document.getElementById('buscaCliente').value.trim(),
+    p_limite: CLIENTES_POR_PAGINA,
+    p_pular: clientesMostrados,
+  }));
+  if (meuPedido !== pedidoLista) return;
 
-async function carregarClientes() {
-  const { data } = await supabaseClient.from('clientes').select('*, equipamentos(id)').order('nome');
-  todosClientesCache = data || [];
-  renderizarTabelaClientes(todosClientesCache);
-}
-
-function renderizarTabelaClientes(lista) {
   const tbody = document.getElementById('tabelaClientes');
-  tbody.innerHTML = '';
+  if (doInicio) tbody.innerHTML = '';
   lista.forEach(c => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${c.nome}</td><td>${c.empresa || '-'}</td><td>${c.telefone || '-'}</td><td>${c.equipamentos?.length || 0}</td>`;
-    tr.onclick = () => abrirCliente(c);
+    tr.className = 'clicavel';
+    tr.tabIndex = 0;
+    tr.innerHTML = `<td>${esc(c.nome)}</td><td>${esc(c.empresa || '-')}</td><td>${esc(c.telefone || '-')}</td><td>${Number(c.equipamentos) || 0}</td>`;
+    const abrir = () => acao(null, () => abrirClientePorId(c.id));
+    tr.onclick = abrir;
+    tr.onkeydown = (ev) => { if (ev.key === 'Enter') abrir(); };
     tbody.appendChild(tr);
   });
-  if (lista.length === 0) {
+  clientesMostrados += lista.length;
+  const total = lista.length ? Number(lista[0].total) : (doInicio ? 0 : clientesMostrados);
+  if (clientesMostrados === 0) {
     tbody.innerHTML = '<tr><td colspan="4" class="vazio">Nenhum cliente encontrado</td></tr>';
   }
+  document.getElementById('resumoLista').textContent = total
+    ? `Mostrando ${clientesMostrados} de ${total}. Toque no cliente para ver a ficha, os equipamentos e abrir uma OS.`
+    : 'Nenhum cliente com esse nome. Confira o que digitou ou use "＋ Cliente novo".';
+  document.getElementById('btnMaisClientes').style.display = clientesMostrados < total ? 'inline-block' : 'none';
 }
 
-function filtrarClientes() {
-  const termo = document.getElementById('buscaCliente').value.trim().toLowerCase();
-  if (!termo) {
-    renderizarTabelaClientes(todosClientesCache);
-    return;
-  }
-  const filtrados = todosClientesCache.filter(c =>
-    (c.nome || '').toLowerCase().includes(termo) ||
-    (c.empresa || '').toLowerCase().includes(termo) ||
-    (c.telefone || '').toLowerCase().includes(termo)
-  );
-  renderizarTabelaClientes(filtrados);
+let temporizadorBusca = null;
+document.getElementById('buscaCliente').addEventListener('input', () => {
+  clearTimeout(temporizadorBusca);
+  temporizadorBusca = setTimeout(() => acao(null, () => carregarClientes(true)), 300);
+});
+
+// ============================================
+// FICHA DO CLIENTE
+// ============================================
+const CAMPOS_CLIENTE = ['nome', 'empresa', 'cnpj', 'telefone', 'telefone2', 'email', 'endereco', 'bairro', 'cidade', 'cep', 'observacoes'];
+
+// Atalhos de contato: ligar, WhatsApp e mapa (úteis principalmente no celular)
+function mostrarContatos(c) {
+  const div = document.getElementById('contatosCliente');
+  div.innerHTML = '';
+  const link = (texto, href, novaAba) => {
+    const a = document.createElement('a');
+    a.textContent = texto; a.href = href;
+    if (novaAba) { a.target = '_blank'; a.rel = 'noopener'; }
+    div.appendChild(a);
+  };
+  const celular = soDigitos(c.telefone);
+  const fixo = soDigitos(c.telefone2);
+  if (celular.length >= 8) link('📞 Ligar', 'tel:' + celular);
+  if (fixo.length >= 8) link('☎️ Ligar no fixo', 'tel:' + fixo);
+  const zap = telefoneParaWhatsApp(c.telefone);
+  if (zap) link('💬 WhatsApp', 'https://wa.me/' + zap, true);
+  const local = [c.endereco, c.bairro, c.cidade].map(x => (x || '').trim()).filter(Boolean).join(', ');
+  if (local.length >= 6) link('🗺️ Abrir no mapa', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(local), true);
+  div.style.display = div.children.length ? 'flex' : 'none';
 }
 
-function abrirCliente(c) {
-  document.getElementById('tituloForm').textContent = 'Editar Cliente';
+async function abrirCliente(c) {
+  document.getElementById('tituloForm').textContent = 'Cliente: ' + (c.nome || '');
   document.getElementById('clienteId').value = c.id;
-  document.getElementById('nome').value = c.nome || '';
-  document.getElementById('empresa').value = c.empresa || '';
-  document.getElementById('telefone').value = c.telefone || '';
-  document.getElementById('endereco').value = c.endereco || '';
-  document.getElementById('observacoes').value = c.observacoes || '';
+  CAMPOS_CLIENTE.forEach(campo => { document.getElementById(campo).value = c[campo] || ''; });
+
+  // Cadastro antigo: CNPJ, CEP e e-mail estavam escritos dentro de "Empresa" e "Observações".
+  // Mostra já separado; só fica guardado se a pessoa clicar em Salvar.
+  const achados = dadosClienteParaFolha(c);
+  const aproveitados = [];
+  [['cnpj', 'CNPJ'], ['cep', 'CEP'], ['email', 'e-mail']].forEach(([campo, nomeCampo]) => {
+    if (!c[campo] && achados[campo]) { document.getElementById(campo).value = achados[campo]; aproveitados.push(nomeCampo); }
+  });
+  const aviso = document.getElementById('avisoAproveitado');
+  aviso.style.display = aproveitados.length ? 'block' : 'none';
+  aviso.textContent = aproveitados.length
+    ? `Aproveitei ${aproveitados.join(', ')} do que já estava escrito no cadastro. Confira e clique em "Salvar cliente" para guardar.` : '';
+
+  mostrarContatos(c);
+  document.getElementById('btnNovaOS').style.display = 'inline-block';
+  document.getElementById('btnExcluirCliente').style.display = usuarioAtual.perfil === 'admin' ? 'inline-block' : 'none';
 
   clienteAtualId = c.id;
   document.getElementById('cardEquipamentos').style.display = 'block';
   document.getElementById('nomeClienteSelecionado').textContent = c.nome;
-  carregarEquipamentos(c.id);
-  carregarTimelineCliente(c.id, c.nome);
-  window.scrollTo(0,0);
+  limparFormEquipamento();
+  document.getElementById('cardForm').scrollIntoView({ block: 'start' });
+  await carregarEquipamentos(c.id);
+  await carregarTimelineCliente(c.id, c.nome);
+}
+
+async function abrirClientePorId(id) {
+  const linhas = await consultar(supabaseClient.from('clientes').select('*').eq('id', id).limit(1));
+  if (!linhas[0]) throw new Error('Esse cliente não existe mais.');
+  await abrirCliente(linhas[0]);
+}
+
+function abrirOSParaCliente(equipamentoId) {
+  if (!clienteAtualId) return;
+  location.href = 'os.html?nova=1&cliente=' + encodeURIComponent(clienteAtualId) +
+    (equipamentoId ? '&equip=' + encodeURIComponent(equipamentoId) : '');
 }
 
 async function carregarTimelineCliente(clienteId, nomeCliente) {
   document.getElementById('cardTimeline').style.display = 'block';
   document.getElementById('nomeClienteTimeline').textContent = nomeCliente;
   const container = document.getElementById('listaTimeline');
-  container.innerHTML = '<p style="color:#9ca3af;">Carregando...</p>';
+  container.innerHTML = '<p class="vazio">Carregando...</p>';
 
-  const { data: osCliente } = await supabaseClient
-    .from('ordens_servico').select('numero_os, status, valor, data_abertura, descricao_defeito')
-    .eq('cliente_id', clienteId);
-  const { data: vendasCliente } = await supabaseClient
+  const osCliente = await consultar(supabaseClient
+    .from('ordens_servico').select('id, numero_os, status, valor, data_abertura, descricao_defeito')
+    .eq('cliente_id', clienteId).order('data_abertura', { ascending: false }).limit(200));
+  // vendas: só o administrador enxerga (para o técnico o banco devolve lista vazia)
+  const vendasCliente = await consultar(supabaseClient
     .from('vendas').select('numero_venda, valor_total, data_venda, numero_nf')
-    .eq('cliente_id', clienteId);
+    .eq('cliente_id', clienteId).order('data_venda', { ascending: false }).limit(200));
 
   const eventos = [
-    ...(osCliente || []).map(os => ({
-      tipo: 'OS', numero: os.numero_os, data: os.data_abertura, valor: os.valor,
-      detalhe: os.descricao_defeito || os.status
+    ...osCliente.map(os => ({
+      tipo: 'OS', id: os.id, numero: os.numero_os, data: os.data_abertura, valor: os.valor,
+      detalhe: os.descricao_defeito || nomeStatus(os.status)
     })),
-    ...(vendasCliente || []).map(v => ({
+    ...vendasCliente.map(v => ({
       tipo: 'Venda', numero: v.numero_venda, data: v.data_venda, valor: v.valor_total,
       detalhe: v.numero_nf ? `NF ${v.numero_nf}` : 'sem NF ainda'
     })),
-  ].filter(e => e.data).sort((a, b) => b.data.localeCompare(a.data));
+  ].sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
 
   container.innerHTML = '';
   if (eventos.length === 0) {
@@ -373,115 +387,209 @@ async function carregarTimelineCliente(clienteId, nomeCliente) {
   eventos.forEach(ev => {
     const div = document.createElement('div');
     div.style.cssText = 'border-left:3px solid #2563eb;padding:8px 12px;margin-bottom:8px;background:#f9fafb;border-radius:4px;';
-    div.innerHTML = `<b>${ev.tipo} ${ev.numero}</b> — ${formatarData(ev.data)} — R$ ${Number(ev.valor || 0).toFixed(2)}<br>
-      <span style="font-size:12px;color:#6b7280;">${ev.detalhe}</span>`;
+    div.innerHTML = `<b>${esc(ev.tipo)} ${esc(ev.numero)}</b> — ${formatarData(ev.data)} — ${moeda(ev.valor)}<br>
+      <span class="dica">${esc(ev.detalhe)}</span>`;
+    if (ev.tipo === 'OS') {
+      div.style.cursor = 'pointer';
+      div.tabIndex = 0;
+      div.onclick = () => location.href = 'os.html?id=' + encodeURIComponent(ev.id);
+      div.onkeydown = (e) => { if (e.key === 'Enter') div.onclick(); };
+    }
     container.appendChild(div);
   });
 }
 
 async function salvarCliente() {
   const id = document.getElementById('clienteId').value;
-  const registro = {
-    nome: document.getElementById('nome').value,
-    empresa: document.getElementById('empresa').value,
-    telefone: document.getElementById('telefone').value,
-    endereco: document.getElementById('endereco').value,
-    observacoes: document.getElementById('observacoes').value,
-  };
-  if (!registro.nome) { alert('Preencha o nome do cliente'); return; }
-
-  if (id) {
-    await supabaseClient.from('clientes').update(registro).eq('id', id);
-  } else {
-    await supabaseClient.from('clientes').insert(registro);
+  const registro = {};
+  CAMPOS_CLIENTE.forEach(campo => { registro[campo] = document.getElementById(campo).value.trim(); });
+  if (!registro.nome) throw new Error('Preencha o nome do cliente.');
+  const numerosDoc = soDigitos(registro.cnpj);
+  if (registro.cnpj && numerosDoc.length !== 14 && numerosDoc.length !== 11) {
+    throw new Error('O CNPJ tem 14 números e o CPF tem 11. Confira o que foi digitado (ou deixe em branco).');
   }
-  limparForm();
-  carregarClientes();
+  if (registro.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(registro.email)) {
+    throw new Error('O e-mail parece incompleto. Confira (ou deixe em branco).');
+  }
+  ['cnpj', 'telefone2', 'email', 'bairro', 'cidade', 'cep'].forEach(campo => { if (!registro[campo]) registro[campo] = null; });
+
+  let salvo;
+  if (id) {
+    salvo = await consultar(supabaseClient.from('clientes').update(registro).eq('id', id).select());
+    if (!salvo.length) throw new Error('Não foi possível salvar: esse cliente não existe mais.');
+  } else {
+    const repetido = await consultar(supabaseClient.from('clientes').select('id').ilike('nome', registro.nome.replace(/[\\%_]/g, '\\$&')).limit(1));
+    if (repetido.length && !confirm(`Já existe um cliente chamado "${registro.nome}". Quer cadastrar outro com o mesmo nome?`)) return;
+    salvo = await consultar(supabaseClient.from('clientes').insert(registro).select());
+  }
+  await abrirCliente(salvo[0]);
+  avisar(`Cliente "${registro.nome}" salvo.`);
+  carregarClientes(true).catch(e => avisar(mensagemDeErro(e), 'erro'));
 }
 
-function limparForm() {
+async function excluirCliente() {
+  if (!clienteAtualId) return;
+  const nome = document.getElementById('nome').value.trim();
+  if (!confirm(`Excluir o cliente "${nome}" e os equipamentos dele?\n\nUse isto só para cadastro feito por engano ou repetido. Cliente que já tem OS ou venda não é excluído.`)) return;
+  const r = await consultar(supabaseClient.rpc('excluir_cliente', { p_id: clienteAtualId }));
+  novoCliente();
+  avisar(`Cliente "${r.nome}" excluído.`);
+  await carregarClientes(true);
+}
+
+function novoCliente() {
   document.getElementById('tituloForm').textContent = 'Novo Cliente';
   document.getElementById('clienteId').value = '';
-  ['nome','empresa','telefone','endereco','observacoes'].forEach(id => document.getElementById(id).value = '');
+  CAMPOS_CLIENTE.forEach(campo => { document.getElementById(campo).value = ''; });
+  document.getElementById('contatosCliente').style.display = 'none';
+  document.getElementById('avisoAproveitado').style.display = 'none';
+  document.getElementById('btnNovaOS').style.display = 'none';
+  document.getElementById('btnExcluirCliente').style.display = 'none';
+  document.getElementById('cardEquipamentos').style.display = 'none';
+  document.getElementById('cardTimeline').style.display = 'none';
+  clienteAtualId = null;
+  document.getElementById('cardForm').scrollIntoView({ block: 'start' });
+  document.getElementById('nome').focus();
 }
 
+// ============================================
+// EQUIPAMENTOS
+// ============================================
+let equipamentosDoCliente = [];
+
 async function carregarEquipamentos(clienteId) {
-  const { data } = await supabaseClient.from('equipamentos').select('*').eq('cliente_id', clienteId).order('criado_em');
+  equipamentosDoCliente = await consultar(supabaseClient.from('equipamentos').select('*').eq('cliente_id', clienteId).order('criado_em'));
   const tbody = document.getElementById('tabelaEquipamentos');
   tbody.innerHTML = '';
-  const hoje = new Date();
-  (data || []).forEach(e => {
-    const vencida = e.proxima_calibracao && new Date(e.proxima_calibracao) < hoje;
+  const dataHoje = hoje();
+  equipamentosDoCliente.forEach(e => {
+    const vencida = e.proxima_calibracao && e.proxima_calibracao < dataHoje;
+    const nome = [e.tipo, e.marca, e.modelo].filter(Boolean).join(' ') || 'Equipamento';
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${e.tipo || '-'}</td><td>${e.marca || ''} ${e.modelo || ''}</td><td>${e.numero_serie || '-'}</td>
-      <td>${e.proxima_calibracao ? formatarData(e.proxima_calibracao) : '-'}${vencida ? ' ⚠️' : ''}</td>
-      <td>
-        <button class="secundario" onclick="verHistoricoEquipamento('${e.id}', '${(e.tipo || 'Equipamento').replace(/'/g,"")} ${(e.modelo||'').replace(/'/g,"")}')">Histórico</button>
-        <button class="perigo" onclick="excluirEquipamento('${e.id}')">Excluir</button>
-      </td>`;
+    tr.innerHTML = `<td>${esc(nome)}${e.capacidade ? ' (' + esc(e.capacidade) + ')' : ''}</td><td>${esc(e.numero_serie || '-')}</td>
+      <td>${e.proxima_calibracao ? formatarData(e.proxima_calibracao) : '-'}${vencida ? ' ⚠️ vencida' : ''}</td>
+      <td class="botoes-linha"></td>`;
+    const celula = tr.lastElementChild;
+    const botao = (texto, classe, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = texto; if (classe) b.className = classe;
+      b.style.marginRight = '6px'; b.style.marginBottom = '4px';
+      b.onclick = () => fn(b);
+      celula.appendChild(b);
+    };
+    botao('＋ Abrir OS', '', () => abrirOSParaCliente(e.id));
+    botao('Histórico', 'secundario', (b) => acao(b, () => verHistoricoEquipamento(e.id, nome)));
+    botao('Editar', 'secundario', () => editarEquipamento(e));
+    if (usuarioAtual.perfil === 'admin') botao('Excluir', 'perigo', (b) => acao(b, () => excluirEquipamento(e.id)));
     tbody.appendChild(tr);
   });
+  if (equipamentosDoCliente.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" class="vazio">Nenhum equipamento cadastrado para este cliente</td></tr>';
+  }
 }
 
 async function verHistoricoEquipamento(equipamentoId, nomeEquipamento) {
   document.getElementById('tituloHistoricoEquipamento').textContent = `Histórico — ${nomeEquipamento}`;
   const container = document.getElementById('listaHistoricoEquipamento');
-  container.innerHTML = '<p style="color:#9ca3af;">Carregando...</p>';
+  container.innerHTML = '<p class="vazio">Carregando...</p>';
   document.getElementById('modalHistoricoEquipamento').style.display = 'block';
 
-  const { data } = await supabaseClient
+  const data = await consultar(supabaseClient
     .from('ordens_servico')
-    .select('numero_os, status, valor, data_abertura, descricao_defeito, causa')
+    .select('id, numero_os, status, valor, data_abertura, descricao_defeito, causa')
     .eq('equipamento_id', equipamentoId)
-    .order('data_abertura', { ascending: false });
+    .order('data_abertura', { ascending: false }).limit(200));
 
   container.innerHTML = '';
-  if (!data || data.length === 0) {
+  if (data.length === 0) {
     container.innerHTML = '<p class="vazio">Nenhuma OS registrada pra esse equipamento ainda.</p>';
     return;
   }
   data.forEach(os => {
     const div = document.createElement('div');
-    div.style.cssText = 'border-left:3px solid #2563eb;padding:8px 12px;margin-bottom:8px;background:#f9fafb;border-radius:4px;';
-    div.innerHTML = `<b>OS ${os.numero_os}</b> — ${formatarData(os.data_abertura)} — <span class="badge ${os.status}">${os.status.replace('_',' ')}</span><br>
-      <span style="font-size:12px;color:#6b7280;">${os.descricao_defeito || 'sem descrição'} ${os.causa ? '— Causa: ' + os.causa : ''}</span>`;
+    div.style.cssText = 'border-left:3px solid #2563eb;padding:8px 12px;margin-bottom:8px;background:#f9fafb;border-radius:4px;cursor:pointer;';
+    div.innerHTML = `<b>OS ${esc(os.numero_os)}</b> — ${formatarData(os.data_abertura)} — <span class="badge ${esc(os.status)}">${esc(nomeStatus(os.status))}</span><br>
+      <span class="dica">${esc(os.descricao_defeito || 'sem descrição')} ${os.causa ? '— Causa: ' + esc(os.causa) : ''}</span>`;
+    div.onclick = () => location.href = 'os.html?id=' + encodeURIComponent(os.id);
     container.appendChild(div);
   });
 }
 
+function editarEquipamento(e) {
+  document.getElementById('tituloEquipamento').textContent = 'Editar equipamento';
+  document.getElementById('equipamentoId').value = e.id;
+  document.getElementById('eqTipo').value = e.tipo || '';
+  document.getElementById('eqMarca').value = e.marca || '';
+  document.getElementById('eqModelo').value = e.modelo || '';
+  document.getElementById('eqSerie').value = e.numero_serie || '';
+  document.getElementById('eqCapacidade').value = e.capacidade || '';
+  document.getElementById('eqUltimaCalib').value = e.ultima_calibracao || '';
+  document.getElementById('tituloEquipamento').scrollIntoView({ block: 'start' });
+}
+
+function limparFormEquipamento() {
+  document.getElementById('tituloEquipamento').textContent = 'Adicionar equipamento';
+  ['equipamentoId', 'eqTipo', 'eqMarca', 'eqModelo', 'eqSerie', 'eqCapacidade', 'eqUltimaCalib'].forEach(id => document.getElementById(id).value = '');
+}
+
 async function salvarEquipamento() {
-  if (!clienteAtualId) return;
+  if (!clienteAtualId) throw new Error('Abra um cliente primeiro.');
+  const id = document.getElementById('equipamentoId').value;
   const ultimaCalib = document.getElementById('eqUltimaCalib').value || null;
   let proximaCalib = null;
   if (ultimaCalib) {
-    const data = new Date(ultimaCalib + 'T00:00:00');
-    data.setFullYear(data.getFullYear() + 1);
-    proximaCalib = data.toISOString().split('T')[0];
+    const [ano, mes, dia] = ultimaCalib.split('-');
+    proximaCalib = `${Number(ano) + 1}-${mes}-${mes === '02' && dia === '29' ? '28' : dia}`;
   }
   const registro = {
     cliente_id: clienteAtualId,
-    tipo: document.getElementById('eqTipo').value,
-    marca: document.getElementById('eqMarca').value,
-    modelo: document.getElementById('eqModelo').value,
-    numero_serie: document.getElementById('eqSerie').value,
-    capacidade: document.getElementById('eqCapacidade').value,
+    tipo: document.getElementById('eqTipo').value.trim() || 'Balança',
+    marca: document.getElementById('eqMarca').value.trim(),
+    modelo: document.getElementById('eqModelo').value.trim(),
+    numero_serie: document.getElementById('eqSerie').value.trim(),
+    capacidade: document.getElementById('eqCapacidade').value.trim(),
     ultima_calibracao: ultimaCalib,
     proxima_calibracao: proximaCalib,
   };
-  await supabaseClient.from('equipamentos').insert(registro);
-  ['eqTipo','eqMarca','eqModelo','eqSerie','eqCapacidade','eqUltimaCalib'].forEach(id => document.getElementById(id).value = '');
-  carregarEquipamentos(clienteAtualId);
+  if (!registro.marca && !registro.modelo && !registro.numero_serie) {
+    throw new Error('Preencha ao menos a marca, o modelo ou o nº de série.');
+  }
+  if (registro.numero_serie) {
+    const mesmoNumero = equipamentosDoCliente.find(e => e.id !== id && (e.numero_serie || '').trim().toLowerCase() === registro.numero_serie.toLowerCase());
+    if (mesmoNumero) throw new Error('Este cliente já tem um equipamento com esse nº de série.');
+  }
+  if (id) {
+    const salvo = await consultar(supabaseClient.from('equipamentos').update(registro).eq('id', id).select());
+    if (!salvo.length) throw new Error('Não foi possível salvar: esse equipamento não existe mais.');
+  } else {
+    await consultar(supabaseClient.from('equipamentos').insert(registro));
+  }
+  avisar('Equipamento salvo.');
+  limparFormEquipamento();
+  await carregarEquipamentos(clienteAtualId);
 }
 
 async function excluirEquipamento(id) {
   if (!confirm('Excluir este equipamento?')) return;
-  await supabaseClient.from('equipamentos').delete().eq('id', id);
-  carregarEquipamentos(clienteAtualId);
+  const apagados = await consultar(supabaseClient.from('equipamentos').delete().eq('id', id).select('id'));
+  if (!apagados.length) throw new Error('Não foi possível excluir este equipamento.');
+  avisar('Equipamento excluído.');
+  await carregarEquipamentos(clienteAtualId);
 }
 
 (async () => {
   await protegerPagina();
-  carregarClientes();
+  const params = new URLSearchParams(location.search);
+  if (params.get('id')) {
+    // vai abrir a ficha de um cliente: o formulário espera a ficha chegar
+    emEspera('cardForm', true);
+    await acao(null, () => abrirClientePorId(params.get('id')));
+    emEspera('cardForm', false);
+  } else if (params.get('novo')) {
+    novoCliente(); // antes de carregar a lista, para não apagar o que a pessoa já começou a digitar
+  }
+  await acao(null, () => carregarClientes(true));
+  if (!params.get('id') && !params.get('novo')) document.getElementById('buscaCliente').focus();
 })();
 </script>
 </body>

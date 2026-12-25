@@ -3,39 +3,27 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Conversor Itensmgv</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/lib/supabase.js"></script>
+<script src="js/lib/xlsx.full.min.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html">Início</a>
-      <a href="clientes.html">Clientes</a>
-      <a href="os.html">Ordens de Serviço</a>
-      <a href="estoque.html">Estoque (Peças)</a>
-      <a href="estoque_balancas.html">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html">Vendas</a>
-      <a href="lacres.html">Lacres</a>
-      <a href="relatorios.html">Relatórios</a>
-      <a href="exportar.html">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html" class="ativo">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
     <div class="card">
       <h2>📥 Gerar Itensmgv.txt a partir de Planilha</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+      <p class="dica">
         Sobe uma planilha (.xlsx ou .csv) com os dados dos itens do cliente. O sistema monta o arquivo <b>Itensmgv.txt</b> já no formato
         certo de colunas fixas, pronto pra importar no MGV7.
       </p>
-      <p style="font-size:12px;color:#6b7280;margin-bottom:12px;">
+      <p class="dica">
         <b>Colunas que a planilha pode ter</b> (nomes flexíveis — aceita tanto o código técnico quanto o nome comum):<br>
         Departamento (DD) • Tipo (T, 0-5) • Código do Item (CCCCCC) • Preço (PPPPPP, em reais — ex: 2,78) • Validade em dias (VVV) •
         Descrição 1 (D1) • Descrição 2 (D2) • Fornecedor (CF) • Lote (L) • EAN (EAN) • Imprime Validade (DV, 0 ou 1) • Imprime Embalagem (DE, 0 ou 1).<br>
@@ -49,7 +37,7 @@
 
     <div class="card" id="previewGerarCard" style="display:none;">
       <h2>Confira antes de baixar</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoGerar"></p>
+      <p class="dica" id="resumoGerar"></p>
       <div id="errosGerar" style="margin-bottom:12px;"></div>
       <table>
         <thead><tr><th>Código</th><th>Descrição</th><th>Preço</th><th>Departamento</th></tr></thead>
@@ -62,11 +50,31 @@
 
     <div class="card">
       <h2>🔧 Corrigir um Itensmgv.txt que veio errado</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+      <p class="dica">
         Sobe o arquivo .txt que o cliente te mandou (mesmo que esteja com separador tipo <code>;</code> ou <code>,</code> em vez de colunas
         fixas, ou com os tamanhos errados). O sistema tenta identificar os campos automaticamente e gera uma versão corrigida.
       </p>
       <input type="file" id="txtQuebradoInput" accept=".txt">
+      <div class="form-grid" style="margin-top:12px;">
+        <div><label>Tipo de venda</label>
+          <select id="corrigirTipoVenda">
+            <option value="0">Por peso</option>
+            <option value="1" selected>Por unidade</option>
+          </select>
+        </div>
+        <div><label>Imprime data de Validade</label>
+          <select id="corrigirImprimeValidade">
+            <option value="0">Não</option>
+            <option value="1" selected>Sim</option>
+          </select>
+        </div>
+        <div><label>Imprime data de Embalagem</label>
+          <select id="corrigirImprimeEmbalagem">
+            <option value="0">Não</option>
+            <option value="1" selected>Sim</option>
+          </select>
+        </div>
+      </div>
       <div class="acoes">
         <button onclick="processarTxtParaCorrigir()">Analisar e Corrigir</button>
       </div>
@@ -74,7 +82,7 @@
 
     <div class="card" id="previewCorrigirCard" style="display:none;">
       <h2>Resultado da correção</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:10px;" id="resumoCorrigir"></p>
+      <p class="dica" id="resumoCorrigir"></p>
       <div id="linhasProblemáticas" style="margin-bottom:12px;max-height:300px;overflow-y:auto;"></div>
       <div class="acoes">
         <button onclick="baixarItensmgvCorrigido()">⬇️ Baixar Itensmgv.txt corrigido</button>
@@ -185,7 +193,7 @@ function identificarColunaItensmgv(cabecalho) {
 
 function processarPlanilhaParaGerar() {
   const input = document.getElementById('planilhaInput');
-  if (!input.files.length) { alert('Selecione a planilha primeiro'); return; }
+  if (!input.files.length) { avisar('Selecione a planilha primeiro', 'alerta'); return; }
 
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -243,7 +251,7 @@ function processarPlanilhaParaGerar() {
       window._linhasItensmgvGeradas = linhasGeradas;
       exibirPreviewGerar(erros);
     } catch (err) {
-      alert('Erro ao ler a planilha: ' + err.message);
+      avisar('Erro ao ler a planilha: ' + err.message, 'erro');
     }
   };
   reader.readAsArrayBuffer(input.files[0]);
@@ -266,14 +274,14 @@ function exibirPreviewGerar(erros) {
   tbody.innerHTML = '';
   itensGeradosParaBaixar.slice(0, 300).forEach(item => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${item.codigo}</td><td>${item.descricao}</td><td>${item.preco}</td><td>${item.departamento}</td>`;
+    tr.innerHTML = `<td>${esc(item.codigo)}</td><td>${esc(item.descricao)}</td><td>${esc(item.preco)}</td><td>${esc(item.departamento)}</td>`;
     tbody.appendChild(tr);
   });
 }
 
 function baixarItensmgvGerado() {
   if (!window._linhasItensmgvGeradas || window._linhasItensmgvGeradas.length === 0) {
-    alert('Nada pra baixar ainda.');
+    avisar('Nada pra baixar ainda.', 'alerta');
     return;
   }
   baixarComoLatin1(window._linhasItensmgvGeradas, 'Itensmgv.txt');
@@ -327,7 +335,7 @@ function decodificarBlocoCodigoValidade(bloco) {
 
 function processarTxtParaCorrigir() {
   const input = document.getElementById('txtQuebradoInput');
-  if (!input.files.length) { alert('Selecione o arquivo primeiro'); return; }
+  if (!input.files.length) { avisar('Selecione o arquivo primeiro', 'alerta'); return; }
 
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -358,12 +366,14 @@ function processarTxtParaCorrigir() {
           const decodificado = decodificarBlocoCodigoValidade(m[1]);
           const dados = {
             DD: decodificado.DD,
-            T: '0',
+            T: document.getElementById('corrigirTipoVenda').value,
             CCCCCC: decodificado.CCCCCC,
             PPPPPP: '000000', // não veio no arquivo original — precisa ser preenchido manualmente
             VVV: String(parseInt(decodificado.VVV, 10)),
             D1: m[2],
             L: '000000000000', // MGV7 rejeita esse campo se vier só com espaço em branco — precisa vir zerado
+            DV: document.getElementById('corrigirImprimeValidade').value,
+            DE: document.getElementById('corrigirImprimeEmbalagem').value,
           };
           linhasCorrigidas.push(montarLinhaItensmgv(dados));
           algumaLinhaSemPreco = true;
@@ -421,7 +431,7 @@ function exibirResultadoCorrecao(totalLinhas, problemas) {
 }
 
 function baixarItensmgvCorrigido() {
-  if (!window._linhasItensmgvCorrigidas) { alert('Nada pra baixar ainda.'); return; }
+  if (!window._linhasItensmgvCorrigidas) { avisar('Nada pra baixar ainda.', 'alerta'); return; }
   baixarComoLatin1(window._linhasItensmgvCorrigidas, 'Itensmgv_corrigido.txt');
 }
 

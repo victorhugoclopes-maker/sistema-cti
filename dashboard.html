@@ -3,48 +3,64 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CTI Máquinas - Dashboard</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<title>CTI Máquinas - Início</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/lib/supabase.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html" class="ativo">Início</a>
-      <a href="clientes.html">Clientes</a>
-      <a href="os.html">Ordens de Serviço</a>
-      <a href="estoque.html">Estoque (Peças)</a>
-      <a href="estoque_balancas.html">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html">Vendas</a>
-      <a href="lacres.html">Lacres</a>
-      <a href="relatorios.html">Relatórios</a>
-      <a href="exportar.html">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
+    <div class="card">
+      <h2>O que você quer fazer?</h2>
+      <div class="atalhos">
+        <button onclick="location.href='os.html?nova=1'">＋ Nova OS</button>
+        <button onclick="location.href='os.html?buscar=1'">🔍 Buscar OS</button>
+        <button onclick="location.href='clientes.html'">👤 Buscar Cliente</button>
+        <button onclick="location.href='lacres.html'">🔒 Registrar Lacre</button>
+      </div>
+      <div class="acoes"><button class="secundario" onclick="location.href='ajuda.html'">❓ Como usar o sistema</button></div>
+    </div>
+
+    <div class="card aviso-rascunho" id="cardCopia" style="display:none;">
+      <p style="font-size:16px;margin-bottom:10px;">💾 <b>Cópia de segurança:</b> <span id="textoCopia"></span></p>
+      <div class="acoes" style="margin-top:0;"><button onclick="location.href='exportar.html'">Baixar a cópia agora</button></div>
+    </div>
+
     <div class="card">
       <h2>Resumo</h2>
       <div class="form-grid">
         <div>
-          <p style="font-size:13px;color:#6b7280;">OS em aberto</p>
-          <p style="font-size:28px;font-weight:bold;" id="qtdAbertas">-</p>
+          <p class="dica" style="margin-bottom:0;">OS em aberto (toque para ver)</p>
+          <p style="font-size:28px;font-weight:bold;"><a href="os.html?status=pendentes" id="qtdAbertas">-</a></p>
         </div>
         <div>
-          <p style="font-size:13px;color:#6b7280;">Total de clientes</p>
+          <p class="dica" style="margin-bottom:0;">Total de clientes</p>
           <p style="font-size:28px;font-weight:bold;" id="qtdClientes">-</p>
         </div>
       </div>
     </div>
 
+    <div class="card">
+      <h2>Últimas Ordens de Serviço</h2>
+      <table class="lista" id="tabelaOS">
+        <thead><tr><th>Nº OS</th><th>Cliente</th><th>Status</th><th>Data</th></tr></thead>
+        <tbody><tr><td colspan="4" class="vazio">Carregando...</td></tr></tbody>
+      </table>
+      <div class="acoes">
+        <button class="secundario" onclick="location.href='os.html?buscar=1'">Ver todas</button>
+      </div>
+    </div>
+
     <div class="card" id="cardCalibracaoVencendo" style="display:none;">
-      <h2>📅 Calibrações vencendo nos próximos 30 dias</h2>
-      <table>
+      <h2>📅 Calibrações vencidas ou vencendo em 30 dias</h2>
+      <p class="dica" id="resumoCalibracao"></p>
+      <table class="lista">
         <thead><tr><th>Cliente</th><th>Equipamento</th><th>Vence em</th></tr></thead>
         <tbody id="tabelaCalibracaoVencendo"></tbody>
       </table>
@@ -52,104 +68,88 @@
 
     <div class="card" id="cardCarroIncompleto" style="display:none;">
       <h2>🚗 Peças faltando no carro</h2>
-      <table>
+      <table class="lista">
         <thead><tr><th>Peça</th><th>No carro</th><th>Meta</th></tr></thead>
         <tbody id="tabelaCarroIncompleto"></tbody>
       </table>
-      <div class="acoes"><button onclick="window.location.href='estoque.html'">Ir pro Estoque</button></div>
+      <div class="acoes"><button class="secundario" onclick="location.href='estoque.html'">Ir pro Estoque</button></div>
     </div>
 
     <div class="card" id="cardSemContato" style="display:none;">
       <h2>⚠️ Clientes sem chamado há mais de 1 ano</h2>
-      <table>
-        <thead><tr><th>Cliente</th><th>Última OS</th></tr></thead>
+      <p class="dica">Bons para ligar oferecendo revisão. Toque no cliente para abrir a ficha, com os botões de ligar e de WhatsApp.</p>
+      <p class="dica" id="resumoSemContato"></p>
+      <table class="lista">
+        <thead><tr><th>Cliente</th><th>Telefone</th><th>Última OS</th></tr></thead>
         <tbody id="tabelaSemContato"></tbody>
       </table>
-    </div>
-
-    <div class="card">
-      <h2>Últimas Ordens de Serviço</h2>
-      <table id="tabelaOS">
-        <thead><tr><th>Nº OS</th><th>Cliente</th><th>Status</th><th>Data</th></tr></thead>
-        <tbody></tbody>
-      </table>
-      <div class="acoes">
-        <button onclick="window.location.href='os.html'">Ver todas</button>
-      </div>
     </div>
   </div>
 
 <script src="js/config.js"></script>
 <script>
-(async () => {
-  await protegerPagina();
+async function carregarResumo() {
+  const abertas = await supabaseClient.from('ordens_servico').select('*', { count: 'exact', head: true }).in('status', ['aberta', 'em_andamento']);
+  if (abertas.error) throw abertas.error;
+  document.getElementById('qtdAbertas').textContent = abertas.count ?? 0;
 
-  const { count: qtdAbertas } = await supabaseClient
-    .from('ordens_servico').select('*', { count: 'exact', head: true }).eq('status', 'aberta');
-  document.getElementById('qtdAbertas').textContent = qtdAbertas ?? 0;
+  const clientes = await supabaseClient.from('clientes').select('*', { count: 'exact', head: true });
+  if (clientes.error) throw clientes.error;
+  document.getElementById('qtdClientes').textContent = clientes.count ?? 0;
+}
 
-  const { count: qtdClientes } = await supabaseClient
-    .from('clientes').select('*', { count: 'exact', head: true });
-  document.getElementById('qtdClientes').textContent = qtdClientes ?? 0;
-
-  const { data: osRecentes } = await supabaseClient
-    .from('ordens_servico')
-    .select('numero_os, status, data_abertura, clientes(nome)')
-    .order('criado_em', { ascending: false })
-    .limit(5);
-
+async function carregarUltimasOS() {
+  const lista = await consultar(supabaseClient.rpc('buscar_os', { p_termo: '', p_status: '', p_limite: 5, p_pular: 0 }));
   const tbody = document.querySelector('#tabelaOS tbody');
   tbody.innerHTML = '';
-  (osRecentes || []).forEach(os => {
+  lista.forEach(os => {
     const tr = document.createElement('tr');
-    tr.onclick = () => window.location.href = 'os.html';
-    tr.innerHTML = `
-      <td>${os.numero_os}</td>
-      <td>${os.clientes?.nome || '-'}</td>
-      <td><span class="badge ${os.status}">${os.status.replace('_',' ')}</span></td>
-      <td>${formatarData(os.data_abertura)}</td>
-    `;
+    tr.className = 'clicavel';
+    tr.tabIndex = 0;
+    tr.onclick = () => location.href = 'os.html?id=' + encodeURIComponent(os.id);
+    tr.onkeydown = (ev) => { if (ev.key === 'Enter') tr.onclick(); };
+    tr.innerHTML = `<td>${esc(os.numero_os)}</td><td>${esc(os.cliente_nome || os.cliente_nome_texto || '-')}</td>
+      <td><span class="badge ${esc(os.status)}">${esc(nomeStatus(os.status))}</span></td><td>${formatarData(os.data_abertura)}</td>`;
     tbody.appendChild(tr);
   });
-  if (!osRecentes || osRecentes.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" class="vazio">Nenhuma OS cadastrada ainda</td></tr>';
-  }
-
-  await carregarClientesSemContato();
-  await carregarCalibracaoVencendo();
-  await carregarCarroIncompleto();
-})();
+  if (lista.length === 0) tbody.innerHTML = '<tr><td colspan="4" class="vazio">Nenhuma OS cadastrada ainda</td></tr>';
+}
 
 async function carregarCalibracaoVencendo() {
-  const hoje = new Date();
-  const em30dias = new Date();
-  em30dias.setDate(hoje.getDate() + 30);
+  const limite = new Date();
+  limite.setDate(limite.getDate() + 30);
+  const ate = `${limite.getFullYear()}-${String(limite.getMonth() + 1).padStart(2, '0')}-${String(limite.getDate()).padStart(2, '0')}`;
+  const MOSTRAR = 10;
 
-  const { data } = await supabaseClient
+  const resp = await supabaseClient
     .from('equipamentos')
-    .select('tipo, modelo, numero_serie, proxima_calibracao, clientes(nome)')
+    .select('tipo, modelo, numero_serie, proxima_calibracao, cliente_id, clientes(nome)', { count: 'exact' })
     .not('proxima_calibracao', 'is', null)
-    .lte('proxima_calibracao', em30dias.toISOString().split('T')[0])
-    .order('proxima_calibracao');
-
-  const lista = (data || []).filter(e => new Date(e.proxima_calibracao) >= new Date(hoje.toDateString()) || new Date(e.proxima_calibracao) < hoje);
+    .lte('proxima_calibracao', ate)
+    .order('proxima_calibracao', { ascending: false })
+    .limit(MOSTRAR);
+  if (resp.error) throw resp.error;
+  const lista = resp.data || [];
   if (lista.length === 0) return;
 
   document.getElementById('cardCalibracaoVencendo').style.display = 'block';
+  document.getElementById('resumoCalibracao').textContent = resp.count > lista.length
+    ? `Mostrando ${lista.length} de ${resp.count} (as mais recentes primeiro).` : '';
   const tbody = document.getElementById('tabelaCalibracaoVencendo');
   tbody.innerHTML = '';
+  const dataHoje = hoje();
   lista.forEach(e => {
-    const vencida = new Date(e.proxima_calibracao) < hoje;
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${e.clientes?.nome || '-'}</td><td>${e.tipo || ''} ${e.modelo || ''} (${e.numero_serie || 's/n'})</td>
-      <td>${formatarData(e.proxima_calibracao)}${vencida ? ' ⚠️ VENCIDA' : ''}</td>`;
+    if (e.cliente_id) { tr.className = 'clicavel'; tr.onclick = () => location.href = 'clientes.html?id=' + encodeURIComponent(e.cliente_id); }
+    tr.innerHTML = `<td>${esc(e.clientes?.nome || '-')}</td><td>${esc([e.tipo, e.modelo].filter(Boolean).join(' '))} (${esc(e.numero_serie || 's/n')})</td>
+      <td>${formatarData(e.proxima_calibracao)}${e.proxima_calibracao < dataHoje ? ' ⚠️ VENCIDA' : ''}</td>`;
     tbody.appendChild(tr);
   });
 }
 
 async function carregarCarroIncompleto() {
-  const { data } = await supabaseClient.from('pecas').select('nome, quantidade_carro, estoque_ideal_carro').gt('estoque_ideal_carro', 0);
-  const faltando = (data || []).filter(p => (p.quantidade_carro || 0) < p.estoque_ideal_carro);
+  const data = await buscarTudo(() => supabaseClient.from('pecas').select('id, nome, quantidade_carro, estoque_ideal_carro').gt('estoque_ideal_carro', 0).order('nome').order('id'));
+  const faltando = data.filter(p => (Number(p.quantidade_carro) || 0) < Number(p.estoque_ideal_carro));
   if (faltando.length === 0) return;
 
   document.getElementById('cardCarroIncompleto').style.display = 'block';
@@ -157,41 +157,53 @@ async function carregarCarroIncompleto() {
   tbody.innerHTML = '';
   faltando.forEach(p => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${p.nome}</td><td>${p.quantidade_carro || 0}</td><td>${p.estoque_ideal_carro}</td>`;
+    tr.innerHTML = `<td>${esc(p.nome)}</td><td>${Number(p.quantidade_carro) || 0}</td><td>${Number(p.estoque_ideal_carro)}</td>`;
     tbody.appendChild(tr);
   });
 }
 
 async function carregarClientesSemContato() {
-  const { data: clientes } = await supabaseClient
-    .from('clientes')
-    .select('id, nome, ordens_servico(data_abertura)');
-
-  const umAnoAtras = new Date();
-  umAnoAtras.setFullYear(umAnoAtras.getFullYear() - 1);
-
-  const semContato = [];
-  (clientes || []).forEach(c => {
-    const datas = (c.ordens_servico || []).map(os => os.data_abertura).filter(Boolean).sort();
-    const ultimaData = datas.length ? datas[datas.length - 1] : null;
-    // só entra na lista quem já teve OS alguma vez e a última foi há mais de 1 ano
-    if (ultimaData && new Date(ultimaData) < umAnoAtras) {
-      semContato.push({ nome: c.nome, ultimaData });
+  const lista = await consultar(supabaseClient.rpc('clientes_sem_chamado', { p_limite: 10 }));
+  if (lista.length === 0) return;
+  document.getElementById('cardSemContato').style.display = 'block';
+  const total = Number(lista[0].total);
+  document.getElementById('resumoSemContato').textContent = total > lista.length
+    ? `Mostrando ${lista.length} de ${total} (os que pararam há menos tempo primeiro).` : '';
+  const tbody = document.getElementById('tabelaSemContato');
+  tbody.innerHTML = '';
+  lista.forEach(c => {
+    const tr = document.createElement('tr');
+    if (c.id) {
+      tr.className = 'clicavel';
+      tr.tabIndex = 0;
+      tr.onclick = () => location.href = 'clientes.html?id=' + encodeURIComponent(c.id);
+      tr.onkeydown = (ev) => { if (ev.key === 'Enter') tr.onclick(); };
     }
+    tr.innerHTML = `<td>${esc(c.nome)}</td><td>${esc(c.telefone || '-')}</td><td>${formatarData(c.ultima_os)}</td>`;
+    tbody.appendChild(tr);
   });
-
-  if (semContato.length > 0) {
-    document.getElementById('cardSemContato').style.display = 'block';
-    const tbody = document.getElementById('tabelaSemContato');
-    tbody.innerHTML = '';
-    semContato.sort((a, b) => a.ultimaData.localeCompare(b.ultimaData));
-    semContato.forEach(c => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${c.nome}</td><td>${formatarData(c.ultimaData)}</td>`;
-      tbody.appendChild(tr);
-    });
-  }
 }
+
+// Lembra de baixar a cópia de segurança se faz mais de 30 dias (ou se nunca foi baixada neste aparelho)
+function lembrarCopia() {
+  const ultima = lerLocal('cti_ultima_copia');
+  const dias = ultima ? Math.floor((new Date(hoje()) - new Date(ultima)) / 86400000) : NaN;
+  let texto = '';
+  if (isNaN(dias)) texto = 'ainda não foi baixada nenhuma neste aparelho.';
+  else if (dias > 30) texto = `a última foi baixada há ${dias} dias. O ideal é uma por mês.`;
+  if (!texto) return;
+  document.getElementById('textoCopia').textContent = texto;
+  document.getElementById('cardCopia').style.display = 'block';
+}
+
+(async () => {
+  await protegerPaginaAdmin();
+  lembrarCopia();
+  // cada bloco é independente: se um falhar, os outros continuam aparecendo
+  for (const bloco of [carregarResumo, carregarUltimasOS, carregarCalibracaoVencendo, carregarCarroIncompleto, carregarClientesSemContato]) {
+    await acao(null, bloco);
+  }
+})();
 </script>
 </body>
 </html>

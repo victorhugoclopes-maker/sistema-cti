@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<title>CTI Máquinas - Usuários</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="js/lib/supabase.js"></script>
+</head>
+<body>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
+
+  <div class="container">
+    <div class="card">
+      <h2>Usuários do sistema</h2>
+      <p class="dica">Aqui você escolhe quem pode entrar no sistema e o que cada um pode fazer.
+        <b>Administrador</b> faz tudo. <b>Técnico</b> abre OS, vê clientes, registra lacre e vê o estoque do carro; não apaga nada e não vê vendas.</p>
+      <p class="dica"><b>Apareceu aqui um e-mail que você não conhece?</b> Não libere. Só libere quem você mesmo criou.</p>
+      <div id="listaUsuarios"><p class="vazio">Carregando...</p></div>
+      <div class="acoes"><button class="secundario" onclick="acao(this, carregarUsuarios)">Atualizar lista</button></div>
+    </div>
+
+    <div class="card ajuda">
+      <h2>Para criar um usuário novo</h2>
+      <p>A conta (e-mail e senha) é criada no Supabase, que é onde ficam guardados os dados. Leva um minuto:</p>
+      <ol>
+        <li>Entre em <b>supabase.com</b> e abra o seu projeto.</li>
+        <li>No menu da esquerda: <b>Authentication</b> &gt; <b>Users</b> &gt; <b>Add user</b> &gt; <b>Create new user</b>.</li>
+        <li>Preencha o e-mail e a senha, marque <b>Auto Confirm User</b> e clique em <b>Create user</b>.</li>
+        <li>Volte aqui e clique em <span class="nome-botao">Atualizar lista</span>. A pessoa aparece como "Sem acesso".</li>
+        <li>Escreva o nome dela, escolha o perfil e clique em <span class="nome-botao">Liberar acesso</span>.</li>
+      </ol>
+      <p><b>A pessoa quer trocar a senha?</b> Ela mesma troca, em <b>Como usar</b> &gt; <b>Trocar a minha senha</b>.</p>
+      <p><b>A pessoa esqueceu a senha?</b> No Supabase, em <b>Authentication</b> &gt; <b>Users</b>, apague o usuário dela e crie de novo com outra senha (itens 2 e 3 acima). Depois libere o acesso aqui outra vez. As OS e os clientes não se perdem. <b>Nunca apague o seu próprio usuário.</b></p>
+      <p><b>A pessoa saiu da empresa?</b> Clique em <span class="nome-botao">Bloquear acesso</span>. Vale na hora.</p>
+    </div>
+  </div>
+
+<script src="js/config.js"></script>
+<script>
+let usuarios = [];
+
+async function carregarUsuarios() {
+  usuarios = await consultar(supabaseClient.from('perfis').select('id, email, nome, perfil, ativo, criado_em').order('criado_em').order('id'));
+  const div = document.getElementById('listaUsuarios');
+  div.innerHTML = '';
+  usuarios.forEach(u => {
+    const souEu = u.id === usuarioAtual.id;
+    const caixa = document.createElement('div');
+    caixa.className = 'usuario';
+    caixa.innerHTML = `
+      <p class="email">${esc(u.email || '(sem e-mail)')}${souEu ? ' <span class="dica">(você)</span>' : ''}
+        <span class="badge ${u.ativo ? 'liberado' : 'bloqueado'}" style="margin-left:6px;">${u.ativo ? 'Com acesso' : 'Sem acesso'}</span></p>
+      <div class="form-grid" style="margin-top:10px;">
+        <div><label>Nome (sai na OS como técnico)</label><input class="u-nome" autocomplete="off"></div>
+        <div><label>Perfil</label>
+          <select class="u-perfil">
+            <option value="tecnico">Técnico</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </div>
+      </div>
+      <div class="acoes" style="margin-top:4px;"></div>`;
+    caixa.querySelector('.u-nome').value = u.nome || '';
+    caixa.querySelector('.u-nome').setAttribute('aria-label', 'Nome de ' + (u.email || 'usuário'));
+    caixa.querySelector('.u-perfil').value = u.perfil;
+    caixa.querySelector('.u-perfil').setAttribute('aria-label', 'Perfil de ' + (u.email || 'usuário'));
+    const acoes = caixa.querySelector('.acoes');
+    const botao = (texto, classe, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = texto; if (classe) b.className = classe;
+      b.onclick = () => acao(b, fn);
+      acoes.appendChild(b);
+    };
+    const ler = () => ({ nome: caixa.querySelector('.u-nome').value.trim(), perfil: caixa.querySelector('.u-perfil').value });
+    if (u.ativo) {
+      botao('Salvar', '', () => gravar(u, { ...ler(), ativo: true }, 'Dados salvos.'));
+      botao('Bloquear acesso', 'perigo', () => gravar(u, { ...ler(), ativo: false }, 'Acesso bloqueado.'));
+    } else {
+      botao('✔ Liberar acesso', 'positivo', () => gravar(u, { ...ler(), ativo: true }, 'Acesso liberado.'));
+    }
+    div.appendChild(caixa);
+  });
+  if (usuarios.length === 0) div.innerHTML = '<p class="vazio">Nenhum usuário encontrado.</p>';
+}
+
+async function gravar(u, dados, mensagem) {
+  if (!dados.nome) throw new Error('Escreva o nome da pessoa (é o nome que sai na OS).');
+  const souEu = u.id === usuarioAtual.id;
+  if (souEu && (!dados.ativo || dados.perfil !== 'admin')
+      && !confirm('Você está tirando o SEU próprio acesso de administrador. Depois disso você não consegue mais entrar nesta tela. Continuar?')) return;
+  if (!souEu && dados.ativo && dados.perfil === 'admin' && !(u.ativo && u.perfil === 'admin')
+      && !confirm(`${u.email} vai poder fazer TUDO no sistema, inclusive apagar e liberar outros usuários. Confirma?`)) return;
+
+  const salvo = await consultar(supabaseClient.from('perfis')
+    .update({ nome: dados.nome, perfil: dados.perfil, ativo: dados.ativo }).eq('id', u.id).select('id'));
+  if (!salvo.length) throw new Error('Não foi possível salvar. Atualize a lista e tente de novo.');
+  avisar(`${u.email}: ${mensagem}`);
+  if (souEu && (!dados.ativo || dados.perfil !== 'admin')) { location.reload(); return; }
+  await carregarUsuarios();
+}
+
+(async () => {
+  await protegerPaginaAdmin();
+  await acao(null, carregarUsuarios);
+})();
+</script>
+</body>
+</html>

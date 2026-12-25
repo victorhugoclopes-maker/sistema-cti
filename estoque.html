@@ -3,34 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>CTI Máquinas - Estoque</title>
 <link rel="stylesheet" href="css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/lib/supabase.js"></script>
 </head>
 <body>
-  <div class="topbar">
-    <h1>CTI Máquinas</h1>
-    <nav>
-      <a href="dashboard.html">Início</a>
-      <a href="clientes.html">Clientes</a>
-      <a href="os.html">Ordens de Serviço</a>
-      <a href="estoque.html" class="ativo">Estoque (Peças)</a>
-      <a href="estoque_balancas.html">Estoque (Balanças)</a>
-      <a href="estoque_etiquetas.html">Estoque (Etiquetas)</a>
-      <a href="vendas.html">Vendas</a>
-      <a href="lacres.html">Lacres</a>
-      <a href="relatorios.html">Relatórios</a>
-      <a href="exportar.html">Exportar</a>
-      <a href="validador.html">Validador MGV7</a>
-      <a href="conversor_itensmgv.html">Conversor Itensmgv</a>
-      <a href="#" onclick="fazerLogout()">Sair</a>
-    </nav>
-  </div>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
 
   <div class="container">
     <div class="card">
       <h2>Importar Nota Fiscal (entrada de peças)</h2>
-      <p style="font-size:13px;color:#6b7280;margin-bottom:12px;">
+      <p class="dica">
         Selecione o arquivo XML da NF-e. O sistema lê os itens automaticamente — você confirma antes de dar entrada no estoque.
       </p>
       <input type="file" id="xmlInput" accept=".xml">
@@ -46,7 +34,7 @@
         <tbody id="tabelaPreview"></tbody>
       </table>
       <div class="acoes">
-        <button onclick="confirmarImportacao()">Confirmar entrada no estoque</button>
+        <button onclick="acao(this, confirmarImportacao)">Confirmar entrada no estoque</button>
         <button class="secundario" onclick="document.getElementById('previewCard').style.display='none'">Cancelar</button>
       </div>
     </div>
@@ -66,15 +54,15 @@
         <div><label>Estoque ideal no carro (meta)</label><input type="number" id="pecaEstoqueIdealCarro" step="0.01" value="0"></div>
       </div>
       <div class="acoes">
-        <button onclick="salvarPeca()">Salvar</button>
+        <button onclick="acao(this, salvarPeca)">Salvar</button>
         <button class="secundario" onclick="limparFormPeca()">Limpar</button>
       </div>
     </div>
 
     <div class="card">
       <h2>Peças em Estoque</h2>
-      <input type="text" id="buscaPeca" placeholder="🔍 Buscar por nome ou código..." oninput="filtrarPecas()" style="margin-bottom:14px;">
-      <table>
+      <input type="search" id="buscaPeca" placeholder="🔍 Buscar por nome ou código..." aria-label="Buscar peça" oninput="filtrarPecas()" style="margin-bottom:14px;">
+      <table class="lista">
         <thead><tr><th>Código</th><th>Nome</th><th>Estoque</th><th>Carro (atual/meta)</th><th>Preço venda</th><th></th></tr></thead>
         <tbody id="tabelaPecas"></tbody>
       </table>
@@ -89,7 +77,7 @@ let numeroNotaAtual = '';
 
 function processarXml() {
   const input = document.getElementById('xmlInput');
-  if (!input.files.length) { alert('Selecione o arquivo XML primeiro'); return; }
+  if (!input.files.length) { avisar('Selecione o arquivo XML primeiro.', 'alerta'); return; }
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
@@ -98,7 +86,7 @@ function processarXml() {
       numeroNotaAtual = resultado.numeroNota;
       exibirPreview(resultado);
     } catch (err) {
-      alert('Erro ao ler o XML: ' + err.message);
+      avisar('Erro ao ler o XML: ' + err.message, 'erro');
     }
   };
   reader.readAsText(input.files[0], 'UTF-8');
@@ -111,50 +99,31 @@ function exibirPreview(resultado) {
   tbody.innerHTML = '';
   resultado.itens.forEach(item => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${item.codigo}</td><td>${item.nome}</td><td>${item.quantidade}</td><td>${item.unidade}</td><td>R$ ${item.valorUnitario.toFixed(2)}</td>`;
+    tr.innerHTML = `<td>${esc(item.codigo)}</td><td>${esc(item.nome)}</td><td>${Number(item.quantidade)}</td><td>${esc(item.unidade)}</td><td>${moeda(item.valorUnitario)}</td>`;
     tbody.appendChild(tr);
   });
 }
 
+// A entrada inteira da nota é gravada de uma vez. Se a mesma nota já entrou antes, avisa.
 async function confirmarImportacao() {
-  for (const item of itensImportados) {
-    // procura se já existe peça com esse código
-    let pecaExistente = null;
-    if (item.codigo) {
-      const { data } = await supabaseClient.from('pecas').select('*').eq('codigo', item.codigo).limit(1);
-      if (data && data.length) pecaExistente = data[0];
-    }
-
-    if (pecaExistente) {
-      const novaQtd = (parseFloat(pecaExistente.quantidade) || 0) + item.quantidade;
-      await supabaseClient.from('pecas').update({ quantidade: novaQtd, preco_custo: item.valorUnitario }).eq('id', pecaExistente.id);
-      await supabaseClient.from('movimentacoes_estoque').insert({
-        peca_id: pecaExistente.id, tipo: 'entrada', quantidade: item.quantidade, motivo: `NF-e ${numeroNotaAtual}`
-      });
-    } else {
-      const { data: novaPeca } = await supabaseClient.from('pecas').insert({
-        codigo: item.codigo, nome: item.nome, unidade: item.unidade,
-        quantidade: item.quantidade, preco_custo: item.valorUnitario
-      }).select().single();
-      if (novaPeca) {
-        await supabaseClient.from('movimentacoes_estoque').insert({
-          peca_id: novaPeca.id, tipo: 'entrada', quantidade: item.quantidade, motivo: `NF-e ${numeroNotaAtual}`
-        });
-      }
-    }
+  if (itensImportados.length === 0) return;
+  let r = await consultar(supabaseClient.rpc('entrada_nfe_pecas', { p_numero: numeroNotaAtual, p_itens: itensImportados, p_forcar: false }));
+  if (r.ja_lancada) {
+    if (!confirm(`A nota nº ${numeroNotaAtual} já deu entrada no estoque antes. Lançar de novo vai somar as quantidades outra vez. Quer mesmo lançar de novo?`)) return;
+    r = await consultar(supabaseClient.rpc('entrada_nfe_pecas', { p_numero: numeroNotaAtual, p_itens: itensImportados, p_forcar: true }));
   }
-  alert('Estoque atualizado com sucesso!');
+  avisar(`Estoque atualizado: ${r.novas} peça(s) nova(s), ${r.atualizadas} já existente(s) somada(s).`);
   document.getElementById('previewCard').style.display = 'none';
   document.getElementById('xmlInput').value = '';
-  carregarPecas();
+  itensImportados = [];
+  await carregarPecas();
 }
 
 let todasPecasCache = [];
 
 async function carregarPecas() {
-  const { data } = await supabaseClient.from('pecas').select('*').order('nome');
-  todasPecasCache = data || [];
-  renderizarTabelaPecas(todasPecasCache);
+  todasPecasCache = await buscarTudo(() => supabaseClient.from('pecas').select('*').order('nome').order('id'));
+  filtrarPecas();
 }
 
 function renderizarTabelaPecas(lista) {
@@ -162,18 +131,27 @@ function renderizarTabelaPecas(lista) {
   tbody.innerHTML = '';
   lista.forEach(p => {
     const tr = document.createElement('tr');
-    const alertaEstoque = p.estoque_minimo > 0 && p.quantidade <= p.estoque_minimo;
-    const carroAtual = p.quantidade_carro || 0;
-    const carroIdeal = p.estoque_ideal_carro || 0;
+    const qtd = Number(p.quantidade) || 0;
+    const alertaEstoque = Number(p.estoque_minimo) > 0 && qtd <= Number(p.estoque_minimo);
+    const carroAtual = Number(p.quantidade_carro) || 0;
+    const carroIdeal = Number(p.estoque_ideal_carro) || 0;
     const faltandoCarro = carroIdeal > 0 && carroAtual < carroIdeal;
-    tr.innerHTML = `<td>${p.codigo || '-'}</td><td>${p.nome}${alertaEstoque ? ' ⚠️' : ''}</td>
-      <td>${p.quantidade} ${p.unidade || ''}</td>
-      <td>${carroIdeal > 0 ? `${carroAtual}/${carroIdeal}${faltandoCarro ? ' 🚗⚠️' : ''}` : '-'}</td>
-      <td>R$ ${p.preco_venda ? Number(p.preco_venda).toFixed(2) : '-'}</td>
-      <td>
-        <button class="secundario" onclick='editarPeca(${JSON.stringify(p)})'>Editar</button>
-        ${faltandoCarro ? `<button onclick="reabastecerCarro('${p.id}')">Reabastecer carro</button>` : ''}
-      </td>`;
+    tr.innerHTML = `<td>${esc(p.codigo || '-')}</td><td>${esc(p.nome)}${alertaEstoque ? ' ⚠️' : ''}</td>
+      <td>${qtd} ${esc(p.unidade || '')}</td>
+      <td>${carroIdeal > 0 || carroAtual !== 0 ? `${carroAtual}/${carroIdeal}${faltandoCarro ? ' 🚗⚠️' : ''}` : '-'}</td>
+      <td>${Number(p.preco_venda) > 0 ? moeda(p.preco_venda) : '-'}</td>
+      <td class="botoes-linha"></td>`;
+    const celula = tr.lastElementChild;
+    const editar = document.createElement('button');
+    editar.className = 'secundario'; editar.textContent = 'Editar'; editar.style.marginRight = '6px';
+    editar.onclick = () => editarPeca(p);
+    celula.appendChild(editar);
+    if (faltandoCarro) {
+      const reab = document.createElement('button');
+      reab.textContent = 'Reabastecer carro';
+      reab.onclick = () => acao(reab, () => reabastecerCarro(p.id));
+      celula.appendChild(reab);
+    }
     tbody.appendChild(tr);
   });
   if (lista.length === 0) {
@@ -183,44 +161,21 @@ function renderizarTabelaPecas(lista) {
 
 // Move do estoque geral pro carro, até completar a meta (ou o máximo que o estoque permitir)
 async function reabastecerCarro(pecaId) {
-  const peca = todasPecasCache.find(p => p.id === pecaId);
-  if (!peca) return;
-
-  const faltando = (peca.estoque_ideal_carro || 0) - (peca.quantidade_carro || 0);
-  if (faltando <= 0) return;
-
-  const disponivelNoEstoque = peca.quantidade || 0;
-  const moverQtd = Math.min(faltando, disponivelNoEstoque);
-
-  if (moverQtd <= 0) {
-    alert('Não há quantidade suficiente no estoque geral pra reabastecer o carro.');
-    return;
-  }
-
-  const novaQtdEstoque = disponivelNoEstoque - moverQtd;
-  const novaQtdCarro = (peca.quantidade_carro || 0) + moverQtd;
-
-  await supabaseClient.from('pecas').update({ quantidade: novaQtdEstoque, quantidade_carro: novaQtdCarro }).eq('id', pecaId);
-  await supabaseClient.from('movimentacoes_estoque').insert([
-    { peca_id: pecaId, tipo: 'saida', quantidade: moverQtd, motivo: 'Transferência: estoque → carro' },
-  ]);
-
-  if (moverQtd < faltando) {
-    alert(`Movido ${moverQtd} pro carro (estoque insuficiente pra completar a meta de ${peca.estoque_ideal_carro}).`);
+  const r = await consultar(supabaseClient.rpc('reabastecer_carro', { p_peca: pecaId }));
+  if (Number(r.movido) <= 0) {
+    avisar(Number(r.faltava) > 0 ? 'Não há quantidade no estoque geral pra reabastecer o carro.' : 'O carro já está com a meta completa.', 'alerta');
+  } else if (Number(r.movido) < Number(r.faltava)) {
+    avisar(`Movido ${Number(r.movido)} pro carro (o estoque não deu pra completar a meta de ${Number(r.meta)}).`, 'alerta');
   } else {
-    alert(`Carro reabastecido! Agora está ${novaQtdCarro}/${peca.estoque_ideal_carro}.`);
+    avisar(`Carro reabastecido! Agora está ${Number(r.carro)}/${Number(r.meta)}.`);
   }
-  carregarPecas();
+  await carregarPecas();
 }
 
 function filtrarPecas() {
-  const termo = document.getElementById('buscaPeca').value.trim().toLowerCase();
-  if (!termo) { renderizarTabelaPecas(todasPecasCache); return; }
-  const filtradas = todasPecasCache.filter(p =>
-    (p.nome || '').toLowerCase().includes(termo) ||
-    (p.codigo || '').toLowerCase().includes(termo)
-  );
-  renderizarTabelaPecas(filtradas);
+  const termo = semAcento(document.getElementById('buscaPeca').value.trim());
+  renderizarTabelaPecas(termo ? todasPecasCache.filter(p =>
+    semAcento(p.nome).includes(termo) || semAcento(p.codigo).includes(termo)) : todasPecasCache);
 }
 
 function editarPeca(p) {
@@ -229,53 +184,64 @@ function editarPeca(p) {
   document.getElementById('pecaCodigo').value = p.codigo || '';
   document.getElementById('pecaNome').value = p.nome || '';
   document.getElementById('pecaUnidade').value = p.unidade || 'UN';
-  document.getElementById('pecaQuantidade').value = p.quantidade || 0;
-  document.getElementById('pecaPrecoCusto').value = p.preco_custo || '';
-  document.getElementById('pecaPrecoVenda').value = p.preco_venda || '';
-  document.getElementById('pecaEstoqueMinimo').value = p.estoque_minimo || 0;
-  document.getElementById('pecaQuantidadeCarro').value = p.quantidade_carro || 0;
-  document.getElementById('pecaEstoqueIdealCarro').value = p.estoque_ideal_carro || 0;
-  window.scrollTo(0,0);
+  document.getElementById('pecaQuantidade').value = Number(p.quantidade) || 0;
+  document.getElementById('pecaPrecoCusto').value = p.preco_custo ?? '';
+  document.getElementById('pecaPrecoVenda').value = p.preco_venda ?? '';
+  document.getElementById('pecaEstoqueMinimo').value = Number(p.estoque_minimo) || 0;
+  document.getElementById('pecaQuantidadeCarro').value = Number(p.quantidade_carro) || 0;
+  document.getElementById('pecaEstoqueIdealCarro').value = Number(p.estoque_ideal_carro) || 0;
+  document.getElementById('tituloFormPeca').scrollIntoView({ block: 'start' });
+}
+
+function numeroOuNulo(id) {
+  const v = document.getElementById(id).value;
+  return v === '' || isNaN(parseFloat(v)) ? null : parseFloat(v);
 }
 
 async function salvarPeca() {
   const id = document.getElementById('pecaId').value;
   const registro = {
-    codigo: document.getElementById('pecaCodigo').value,
-    nome: document.getElementById('pecaNome').value,
-    unidade: document.getElementById('pecaUnidade').value || 'UN',
-    quantidade: parseFloat(document.getElementById('pecaQuantidade').value) || 0,
-    preco_custo: parseFloat(document.getElementById('pecaPrecoCusto').value) || null,
-    preco_venda: parseFloat(document.getElementById('pecaPrecoVenda').value) || null,
-    estoque_minimo: parseFloat(document.getElementById('pecaEstoqueMinimo').value) || 0,
-    quantidade_carro: parseFloat(document.getElementById('pecaQuantidadeCarro').value) || 0,
-    estoque_ideal_carro: parseFloat(document.getElementById('pecaEstoqueIdealCarro').value) || 0,
+    codigo: document.getElementById('pecaCodigo').value.trim(),
+    nome: document.getElementById('pecaNome').value.trim(),
+    unidade: document.getElementById('pecaUnidade').value.trim() || 'UN',
+    quantidade: numeroOuNulo('pecaQuantidade') ?? 0,
+    preco_custo: numeroOuNulo('pecaPrecoCusto'),
+    preco_venda: numeroOuNulo('pecaPrecoVenda'),
+    estoque_minimo: numeroOuNulo('pecaEstoqueMinimo') ?? 0,
+    quantidade_carro: numeroOuNulo('pecaQuantidadeCarro') ?? 0,
+    estoque_ideal_carro: numeroOuNulo('pecaEstoqueIdealCarro') ?? 0,
   };
-  if (!registro.nome) { alert('Preencha o nome da peça'); return; }
+  if (!registro.nome) throw new Error('Preencha o nome da peça.');
+  if ([registro.preco_custo, registro.preco_venda, registro.estoque_minimo, registro.estoque_ideal_carro].some(v => v !== null && v < 0)) {
+    throw new Error('Preços, estoque mínimo e meta do carro não podem ser negativos.');
+  }
+  const mesmoNome = todasPecasCache.find(p => p.id !== id && (p.nome || '').trim().toLowerCase() === registro.nome.toLowerCase());
+  if (mesmoNome) throw new Error(`Já existe uma peça chamada "${mesmoNome.nome}". Edite a que já existe (duas peças com o mesmo nome confundem a baixa de estoque).`);
 
   if (id) {
-    await supabaseClient.from('pecas').update(registro).eq('id', id);
+    const salvo = await consultar(supabaseClient.from('pecas').update(registro).eq('id', id).select('id'));
+    if (!salvo.length) throw new Error('Não foi possível salvar: essa peça não existe mais.');
   } else {
-    await supabaseClient.from('pecas').insert(registro);
+    await consultar(supabaseClient.from('pecas').insert(registro));
   }
+  avisar(`Peça "${registro.nome}" salva.`);
   limparFormPeca();
-  carregarPecas();
+  await carregarPecas();
 }
 
 function limparFormPeca() {
   document.getElementById('tituloFormPeca').textContent = 'Adicionar Peça Manualmente';
   document.getElementById('pecaId').value = '';
-  ['pecaCodigo','pecaNome','pecaPrecoCusto','pecaPrecoVenda'].forEach(id => document.getElementById(id).value = '');
+  ['pecaCodigo', 'pecaNome', 'pecaPrecoCusto', 'pecaPrecoVenda', 'pecaQuantidade'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('pecaUnidade').value = 'UN';
-  document.getElementById('pecaQuantidade').value = '';
   document.getElementById('pecaEstoqueMinimo').value = 0;
   document.getElementById('pecaQuantidadeCarro').value = 0;
   document.getElementById('pecaEstoqueIdealCarro').value = 0;
 }
 
 (async () => {
-  await protegerPagina();
-  carregarPecas();
+  await protegerPaginaAdmin();
+  await acao(null, carregarPecas);
 })();
 </script>
 </body>

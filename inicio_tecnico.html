@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<title>CTI Máquinas - Início</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="js/lib/supabase.js"></script>
+</head>
+<body>
+  <div class="topbar"><h1>CTI Máquinas</h1></div>
+
+  <div class="container">
+    <div class="card">
+      <h2>Bem-vindo<span id="nomeUsuario"></span></h2>
+      <p style="font-size:14px;color:#374151;margin-bottom:14px;">Escolha o que precisa fazer:</p>
+      <div class="atalhos">
+        <button onclick="location.href='os.html?nova=1'">＋ Nova OS</button>
+        <button onclick="location.href='os.html?buscar=1'">🔍 Buscar OS</button>
+        <button onclick="location.href='clientes.html'">👤 Buscar Cliente</button>
+        <button onclick="location.href='lacres.html'">🔒 Registrar Lacre</button>
+        <button class="secundario" onclick="location.href='estoque_carro.html'">🚗 Estoque do Carro</button>
+        <button class="secundario" onclick="location.href='validador.html'">✔️ Validar Arquivo MGV7</button>
+        <button class="secundario" onclick="location.href='conversor_itensmgv.html'">🔧 Corrigir/Gerar Itensmgv.txt</button>
+        <button class="secundario" onclick="location.href='ajuda.html'">❓ Como usar o sistema</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>OS em aberto</h2>
+      <table class="lista">
+        <thead><tr><th>Nº OS</th><th>Cliente</th><th>Status</th><th>Data</th></tr></thead>
+        <tbody id="tabelaAbertas"><tr><td colspan="4" class="vazio">Carregando...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+<script src="js/config.js"></script>
+<script>
+(async () => {
+  const usuario = await protegerPagina();
+  document.getElementById('nomeUsuario').textContent = usuario.nome ? ', ' + usuario.nome : '';
+
+  const abertas = await consultar(supabaseClient.rpc('buscar_os', { p_termo: '', p_status: 'pendentes', p_limite: 15, p_pular: 0 }));
+  const tbody = document.getElementById('tabelaAbertas');
+  tbody.innerHTML = '';
+  abertas.forEach(os => {
+    const tr = document.createElement('tr');
+    tr.className = 'clicavel';
+    tr.onclick = () => location.href = 'os.html?id=' + encodeURIComponent(os.id);
+    tr.innerHTML = `<td>${esc(os.numero_os)}</td><td>${esc(os.cliente_nome || os.cliente_nome_texto || '-')}</td>
+      <td><span class="badge ${esc(os.status)}">${esc(nomeStatus(os.status))}</span></td><td>${formatarData(os.data_abertura)}</td>`;
+    tbody.appendChild(tr);
+  });
+  if (abertas.length === 0) tbody.innerHTML = '<tr><td colspan="4" class="vazio">Nenhuma OS em aberto</td></tr>';
+  if (abertas.length && Number(abertas[0].total) > abertas.length) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td colspan="4" class="vazio"><a href="os.html?status=pendentes">Ver todas as ${Number(abertas[0].total)} em aberto</a></td>`;
+    tbody.appendChild(tr);
+  }
+})();
+</script>
+</body>
+</html>

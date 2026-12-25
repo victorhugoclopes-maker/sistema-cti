@@ -3,51 +3,30 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>Orçamento</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<style>
-  * { box-sizing: border-box; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; margin: 0; padding: 20px; }
-  .folha { max-width: 800px; margin: 0 auto; border: 2px solid #000; }
-  table { width: 100%; border-collapse: collapse; }
-  td, th { border: 1px solid #000; padding: 4px 6px; vertical-align: middle; }
-  .rotulo { font-weight: bold; width: 110px; background: #f5f5f5; }
-  .rotulo-pequeno { font-weight: bold; width: 90px; background: #f5f5f5; }
-  .titulo-secao { text-align: center; font-weight: bold; background: #eee; padding: 5px; }
-  .cabecalho-topo td { border: none; }
-  .logo-caixa { width: 55%; padding: 10px; }
-  .logo-caixa .nome-cti { font-size: 26px; font-weight: 900; color: #cc0000; font-style: italic; }
-  .logo-caixa .subnome { font-size: 11px; font-weight: bold; }
-  .logo-caixa .slogan { font-size: 10px; font-style: italic; }
-  .dados-entrada { width: 45%; }
-  .dados-entrada td { border: 1px solid #000; }
-  .dados-entrada .campo { font-weight: bold; }
-  .editavel {
-    border: none; border-bottom: 1px dotted #999; display: inline-block; min-width: 60px;
-    font-family: Arial; font-size: 12px; padding: 1px 2px; background: transparent;
-  }
-  .aviso { background: #fdd; color: #b00; font-weight: bold; text-align: center; padding: 6px; font-size: 11px; }
-  .itens-tabela td.valor { width: 100px; text-align: right; }
-  .linha-total td { font-weight: bold; font-size: 14px; background: #f5f5f5; }
-  .input-item { border: none; border-bottom: 1px dotted #999; width: 100%; font-family: Arial; font-size: 12px; padding: 1px 2px; text-align: right; }
-  .input-item.texto { text-align: left; }
-  .botoes button.remover-item { background: #dc2626; padding: 2px 8px; font-size: 12px; }
-  @media print { .no-print { display: none; } }
-  .botoes { max-width: 800px; margin: 16px auto; text-align: center; }
-  .botoes button { background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 6px; font-size: 14px; cursor: pointer; margin: 0 6px; }
-  @media print { .botoes { display: none; } body { padding: 0; } .folha { border: 1px solid #000; } }
-</style>
+<link rel="stylesheet" href="css/folha.css">
+<script src="js/lib/supabase.js"></script>
 </head>
 <body>
 
 <div class="botoes">
-  <button onclick="window.print()">🖨️ Imprimir / Salvar como PDF</button>
-  <button onclick="baixarPDF()" style="background:#16a34a;">⬇️ Baixar PDF</button>
+  <button onclick="imprimirFolha(this)">🖨️ Imprimir / Salvar como PDF</button>
+  <button onclick="baixarFolhaPDF(this, `Orcamento_${dadosOrcamentoAtual.numero || 'sem_numero'}.pdf`)" style="background:#16a34a;">⬇️ Baixar PDF</button>
   <button onclick="compartilharWhatsApp()" style="background:#25D366;">📱 Enviar por WhatsApp</button>
-  <button onclick="window.close()" style="background:#6b7280;">Fechar</button>
+  <button onclick="voltar()" style="background:#6b7280;">← Voltar</button>
+  <p class="dica-folha">Os campos com fundo amarelo claro podem ser preenchidos aqui mesmo e ficam guardados nesta OS.
+    Já os <b>itens e valores</b> mudados aqui valem só para esta impressão: para guardar, altere as peças e a mão de obra na OS.</p>
+  <p class="dica-folha so-celular">📱 No celular, arraste a folha para os lados para ver tudo.</p>
+  <p class="dica-folha" id="dicaCadastro" style="display:none;"></p>
+  <p id="estadoFolha" role="status"></p>
 </div>
 
+<div class="folha-rolagem">
 <div class="folha" id="folha">
   <table class="cabecalho-topo">
     <tr>
@@ -66,7 +45,7 @@
 
   <div class="titulo-secao">Orçamento Assistência Técnica Permissão 70000387</div>
   <table>
-    <tr><td class="rotulo">Empresa</td><td>LLEBESAI REPARAÇÃO DE MÁQUINAS LTDA</td><td class="rotulo-pequeno">CNPJ</td><td>07.606.352.0001.34</td></tr>
+    <tr><td class="rotulo">Empresa</td><td>LLEBESAI REPARAÇÃO DE MÁQUINAS LTDA</td><td class="rotulo-pequeno">CNPJ</td><td class="col-curta">07.606.352.0001.34</td></tr>
     <tr><td class="rotulo">Endereço</td><td>RUA TAJURI, 364</td><td class="rotulo-pequeno">Bairro</td><td>VICENTE DE CARVALHO</td></tr>
     <tr><td class="rotulo">Cidade/ UF</td><td>RIO DE JANEIRO - RJ</td><td class="rotulo-pequeno">CEP</td><td>21371-100</td></tr>
     <tr><td class="rotulo">Nome</td><td>FRANKLIN OLIVEIRA / VERA LUCIA</td><td class="rotulo-pequeno">Celular</td><td>99946-2687</td></tr>
@@ -75,18 +54,18 @@
 
   <div class="titulo-secao">CLIENTE</div>
   <table>
-    <tr><td class="rotulo">Empresa:</td><td id="fClienteEmpresa"></td><td class="rotulo-pequeno">CNPJ</td><td class="editavel" contenteditable="true"></td></tr>
-    <tr><td class="rotulo">Endereço:</td><td id="fClienteEndereco"></td><td class="rotulo-pequeno">Bairro</td><td class="editavel" contenteditable="true"></td></tr>
-    <tr><td class="rotulo">Cidade/UF</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">CEP</td><td class="editavel" contenteditable="true"></td></tr>
+    <tr><td class="rotulo">Empresa:</td><td id="fClienteEmpresa"></td><td class="rotulo-pequeno">CNPJ</td><td class="editavel col-curta" data-campo="cliente_cnpj" data-rotulo="CNPJ do cliente"></td></tr>
+    <tr><td class="rotulo">Endereço:</td><td id="fClienteEndereco"></td><td class="rotulo-pequeno">Bairro</td><td class="editavel" data-campo="cliente_bairro" data-rotulo="Bairro do cliente"></td></tr>
+    <tr><td class="rotulo">Cidade/UF</td><td class="editavel" data-campo="cliente_cidade" data-rotulo="Cidade e UF do cliente"></td><td class="rotulo-pequeno">CEP</td><td class="editavel" data-campo="cliente_cep" data-rotulo="CEP do cliente"></td></tr>
     <tr><td class="rotulo">Nome:</td><td id="fClienteNome"></td><td class="rotulo-pequeno">Celular</td><td id="fClienteTelefone"></td></tr>
-    <tr><td class="rotulo">Email:</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Fone</td><td class="editavel" contenteditable="true"></td></tr>
+    <tr><td class="rotulo">Email:</td><td class="editavel" data-campo="cliente_email" data-rotulo="E-mail do cliente"></td><td class="rotulo-pequeno">Fone</td><td class="editavel" data-campo="cliente_fone" data-rotulo="Telefone fixo do cliente"></td></tr>
   </table>
 
   <div class="titulo-secao">Descrição da Balança e ou Equipamento</div>
   <table>
     <tr><td class="rotulo">Produto</td><td id="fProduto"></td><td class="rotulo-pequeno">Marca</td><td id="fMarca"></td><td class="rotulo-pequeno">Modelo</td><td id="fModelo"></td></tr>
-    <tr><td class="rotulo">Lacre anterior</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Inventario</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Nº de Série</td><td id="fSerie"></td></tr>
-    <tr><td class="rotulo">Lacre Nº</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Selo Nº</td><td class="editavel" contenteditable="true"></td><td class="rotulo-pequeno">Orçamento</td><td id="fOrcamentoNum"></td></tr>
+    <tr><td class="rotulo">Lacre anterior</td><td class="editavel" data-campo="lacre_anterior" data-rotulo="Lacre anterior"></td><td class="rotulo-pequeno">Inventario</td><td class="editavel" data-campo="inventario" data-rotulo="Inventário"></td><td class="rotulo-pequeno">Nº de Série</td><td id="fSerie"></td></tr>
+    <tr><td class="rotulo">Lacre Nº</td><td class="editavel" data-campo="lacre_numero" data-rotulo="Número do lacre"></td><td class="rotulo-pequeno">Selo Nº</td><td class="editavel" data-campo="selo_numero" data-rotulo="Número do selo"></td><td class="rotulo-pequeno">Orçamento</td><td id="fOrcamentoNum"></td></tr>
   </table>
 
   <table>
@@ -94,24 +73,24 @@
   </table>
 
   <table class="itens-tabela">
-    <thead><tr><th>Item</th><th style="width:60px;">Qtd</th><th style="width:90px;">Valor Unit.</th><th style="width:100px;">Subtotal</th><th style="width:30px;" class="no-print"></th></tr></thead>
+    <thead><tr><th>Item</th><th style="width:60px;">Qtd</th><th style="width:90px;">Valor Unit.</th><th style="width:100px;">Subtotal</th><th style="width:36px;" class="no-print"></th></tr></thead>
     <tbody id="tabelaItens"></tbody>
     <tr class="linha-total"><td colspan="3">TOTAL ORÇAMENTO</td><td class="valor" id="fTotal"></td><td class="no-print"></td></tr>
   </table>
   <div class="botoes no-print" style="margin:6px 0 16px;">
-    <button onclick="adicionarLinhaItemOrcamento()" style="background:#6b7280;font-size:12px;padding:6px 14px;">+ Adicionar item</button>
+    <button onclick="adicionarLinhaItemOrcamento()" style="background:#6b7280;font-size:14px;padding:6px 14px;min-height:36px;">+ Adicionar item</button>
   </div>
 
   <table>
     <tr>
-      <td class="rotulo" style="width:200px;">Executado Pelo Técnico:</td>
-      <td class="editavel" contenteditable="true" style="width:30%;"></td>
+      <td class="rotulo" style="width:165px;">Executado Pelo Técnico:</td>
+      <td class="editavel" data-campo="tecnico" data-rotulo="Técnico"></td>
       <td class="rotulo" style="width:220px;">Orçamento referente OS entrada:</td>
-      <td id="fNumeroOSRef"></td>
+      <td id="fNumeroOSRef" style="width:140px;"></td>
     </tr>
     <tr>
       <td class="rotulo">Forma de pagamento:</td>
-      <td colspan="3" class="editavel" contenteditable="true">A VISTA</td>
+      <td colspan="3" class="editavel" data-campo="forma_pagamento" data-rotulo="Forma de pagamento"></td>
     </tr>
     <tr>
       <td class="rotulo">Chave PIX</td>
@@ -119,18 +98,19 @@
     </tr>
     <tr>
       <td class="rotulo">Execução Serviço:</td>
-      <td>( &nbsp;<span class="editavel" contenteditable="true">&nbsp;</span>&nbsp; ) Oficina &nbsp; ( &nbsp;<span class="editavel" contenteditable="true">&nbsp;</span>&nbsp; ) Local &nbsp; <span class="editavel" contenteditable="true"></span></td>
+      <td><span class="sem-quebra">( <span class="editavel" data-campo="x_oficina" data-rotulo="Marque X se foi na oficina" style="min-width:14px;text-align:center;"></span> ) Oficina &nbsp; ( <span class="editavel" data-campo="x_local" data-rotulo="Marque X se foi no local" style="min-width:14px;text-align:center;"></span> ) Local</span> <span class="editavel" data-campo="execucao_data" data-rotulo="Data da execução"></span></td>
       <td class="rotulo">Acompanhado pelo cliente:</td>
-      <td class="editavel" contenteditable="true"></td>
+      <td class="editavel" data-campo="acompanhado_por" data-rotulo="Acompanhado pelo cliente"></td>
     </tr>
   </table>
 
   <div class="aviso">ATENDIMENTO EXTERNO NÃO AUTORIZADO SERÁ COBRADO O VALOR DA VISITA TÉCNICA – R$ 190,00</div>
 </div>
+</div>
 
 <script src="js/config.js"></script>
+<script src="js/folha.js"></script>
 <script>
-function moeda(v) { return 'R$ ' + Number(v || 0).toFixed(2).replace('.', ','); }
 function formatarDataCurta(d) {
   if (!d) return new Date().toLocaleDateString('pt-BR');
   const [ano, mes, dia] = d.split('-');
@@ -139,54 +119,33 @@ function formatarDataCurta(d) {
 
 let dadosOrcamentoAtual = {};
 
-function baixarPDF() {
-  const elemento = document.getElementById('folha');
-  const nomeArquivo = `Orcamento_${dadosOrcamentoAtual.numero || 'sem_numero'}.pdf`;
-  html2pdf().set({
-    margin: 10,
-    filename: nomeArquivo,
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  }).from(elemento).save();
-}
-
 function compartilharWhatsApp() {
   const { numero, total, clienteNome, telefone } = dadosOrcamentoAtual;
-  const mensagem = `Olá${clienteNome ? ' ' + clienteNome : ''}! Segue o orçamento nº ${numero || ''} no valor de ${moeda(total)}. Qualquer dúvida, estou à disposição. (Anexe o PDF do orçamento antes de enviar — use o botão "Imprimir / Salvar como PDF" primeiro.)`;
-
-  let telefoneLimpo = (telefone || '').replace(/\D/g, '');
-  // adiciona código do Brasil (55) se o número não tiver
-  if (telefoneLimpo && !telefoneLimpo.startsWith('55')) telefoneLimpo = '55' + telefoneLimpo;
-
-  const url = telefoneLimpo
-    ? `https://wa.me/${telefoneLimpo}?text=${encodeURIComponent(mensagem)}`
+  const mensagem = `Olá${clienteNome ? ' ' + clienteNome : ''}! Segue o orçamento nº ${numero || ''} no valor de ${moeda(total)}. Qualquer dúvida, estou à disposição.`;
+  // só usa o telefone se ele tiver DDD; senão abre o WhatsApp pra escolher o contato
+  const zap = telefoneParaWhatsApp(telefone);
+  const url = zap
+    ? `https://wa.me/${zap}?text=${encodeURIComponent(mensagem)}`
     : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
-
-  window.open(url, '_blank');
+  avisar('O WhatsApp abre só com o texto. Para mandar o orçamento, baixe o PDF antes e anexe na conversa.', 'alerta');
+  window.open(url, '_blank', 'noopener');
 }
 
 async function carregarOrcamento() {
   await protegerPagina();
-  const params = new URLSearchParams(window.location.search);
-  const osId = params.get('id');
-  if (!osId) { document.body.innerHTML = '<p style="padding:20px;">Nenhuma OS selecionada.</p>'; return; }
+  const osId = new URLSearchParams(location.search).get('id');
+  if (!osId) { semOS('Nenhuma OS selecionada.'); return; }
 
-  const { data: os } = await supabaseClient
+  const linhas = await consultar(supabaseClient
     .from('ordens_servico')
-    .select('*, clientes(nome, empresa, endereco, telefone), equipamentos(tipo, marca, modelo, numero_serie)')
-    .eq('id', osId)
-    .single();
+    .select('*, clientes(*), equipamentos(tipo, marca, modelo, numero_serie)')
+    .eq('id', osId).limit(1));
+  const os = linhas[0];
+  if (!os) { semOS('OS não encontrada.'); return; }
 
-  if (!os) { document.body.innerHTML = '<p style="padding:20px;">OS não encontrada.</p>'; return; }
-
+  document.title = 'Orçamento ' + (os.orcamento || os.numero_os || '');
   document.getElementById('fNumero').textContent = os.orcamento || os.numero_os || '';
   document.getElementById('fData').textContent = formatarDataCurta(os.data_abertura);
-
-  document.getElementById('fClienteEmpresa').textContent = os.clientes?.empresa || '';
-  document.getElementById('fClienteEndereco').textContent = os.clientes?.endereco || '';
-  document.getElementById('fClienteNome').textContent = os.clientes?.nome || os.cliente_nome_texto || '';
-  document.getElementById('fClienteTelefone').textContent = os.clientes?.telefone || '';
 
   document.getElementById('fProduto').textContent = os.equipamentos?.tipo || '';
   document.getElementById('fMarca').textContent = os.equipamentos?.marca || '';
@@ -194,61 +153,67 @@ async function carregarOrcamento() {
   document.getElementById('fSerie').textContent = os.equipamentos?.numero_serie || '';
   document.getElementById('fOrcamentoNum').textContent = os.orcamento || '';
   document.getElementById('fNumeroOSRef').textContent = os.numero_os || '';
-
   document.getElementById('fDefeito').textContent = os.descricao_defeito || '';
 
-  const { data: pecas } = await supabaseClient.from('os_pecas').select('*').eq('os_id', osId);
+  const pecas = await consultar(supabaseClient.from('os_pecas').select('*').eq('os_id', osId).order('criado_em'));
   const tbody = document.getElementById('tabelaItens');
   tbody.innerHTML = '';
-
-  (pecas || []).forEach(p => {
-    adicionarLinhaItemOrcamento(p.nome_peca, p.quantidade, p.valor_unitario || 0);
-  });
+  pecas.forEach(p => adicionarLinhaItemOrcamento(p.nome_peca, Number(p.quantidade), Number(p.valor_unitario) || 0));
 
   const maoDeObra = parseFloat(os.mao_de_obra) || 0;
-  if (maoDeObra > 0) {
-    adicionarLinhaItemOrcamento('Mão de obra', 1, maoDeObra);
-  }
+  if (maoDeObra > 0) adicionarLinhaItemOrcamento('Mão de obra', 1, maoDeObra);
 
-  if (tbody.children.length === 0) {
-    adicionarLinhaItemOrcamento('', 1, 0);
-  }
+  // OS antiga, que só tem o valor final gravado: mostra esse valor numa linha
+  if (tbody.children.length === 0 && Number(os.valor) > 0) adicionarLinhaItemOrcamento('Serviço', 1, Number(os.valor));
+  if (tbody.children.length === 0) adicionarLinhaItemOrcamento('', 1, 0);
 
-  recalcularTotalOrcamento();
-
+  const cliente = dadosClienteParaFolha(os.clientes);
   dadosOrcamentoAtual = {
     numero: os.orcamento || os.numero_os || '',
-    clienteNome: os.clientes?.nome || os.cliente_nome_texto || '',
-    telefone: os.clientes?.telefone || '',
+    clienteNome: cliente.nome || os.cliente_nome_texto || '',
+    telefone: cliente.celular,
   };
+  recalcularTotalOrcamento();
+
+  const padroes = {
+    ...preencherClienteNaFolha(os),
+    ...(await lacresDaOSParaFolha(os.numero_os)),
+    tecnico: os.tecnico || '',
+    forma_pagamento: 'A VISTA',
+  };
+  iniciarCamposFolha(osId, os.campos_impressao, padroes);
 }
 
 function adicionarLinhaItemOrcamento(nome = '', quantidade = 1, valorUnitario = 0) {
   const tbody = document.getElementById('tabelaItens');
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td><input type="text" class="input-item texto item-nome" value="${nome}" oninput="recalcularTotalOrcamento()"></td>
-    <td><input type="number" class="input-item item-qtd" value="${quantidade}" min="0.01" step="0.01" oninput="recalcularTotalOrcamento()"></td>
-    <td><input type="number" class="input-item item-valor" value="${valorUnitario}" min="0" step="0.01" oninput="recalcularTotalOrcamento()"></td>
-    <td class="valor item-subtotal">${moeda(quantidade * valorUnitario)}</td>
-    <td class="no-print"><button class="remover-item" onclick="this.closest('tr').remove(); recalcularTotalOrcamento();">X</button></td>
+    <td><div class="item-nome editavel" contenteditable="true" role="textbox" aria-label="Item"></div></td>
+    <td><input type="number" class="input-item item-qtd" min="0.01" step="0.01" aria-label="Quantidade" oninput="recalcularTotalOrcamento()"></td>
+    <td><input type="number" class="input-item item-valor" min="0" step="0.01" aria-label="Valor unitário" oninput="recalcularTotalOrcamento()"></td>
+    <td class="valor item-subtotal"></td>
+    <td class="no-print"><button class="remover-item" aria-label="Remover item" onclick="this.closest('tr').remove(); recalcularTotalOrcamento();">X</button></td>
   `;
+  tr.querySelector('.item-nome').textContent = nome;
+  tr.querySelector('.item-qtd').value = quantidade;
+  tr.querySelector('.item-valor').value = valorUnitario;
   tbody.appendChild(tr);
+  recalcularTotalOrcamento();
 }
 
+// contas em centavos, pra não dar diferença de arredondamento
 function recalcularTotalOrcamento() {
-  const linhas = document.querySelectorAll('#tabelaItens tr');
-  let total = 0;
-  linhas.forEach(tr => {
+  let centavos = 0;
+  document.querySelectorAll('#tabelaItens tr').forEach(tr => {
     const qtd = parseFloat(tr.querySelector('.item-qtd')?.value) || 0;
     const valor = parseFloat(tr.querySelector('.item-valor')?.value) || 0;
-    const subtotal = qtd * valor;
-    total += subtotal;
-    const celulaSubtotal = tr.querySelector('.item-subtotal');
-    if (celulaSubtotal) celulaSubtotal.textContent = moeda(subtotal);
+    const sub = Math.round(qtd * valor * 100);
+    centavos += sub;
+    const celula = tr.querySelector('.item-subtotal');
+    if (celula) celula.textContent = moeda(sub / 100);
   });
-  document.getElementById('fTotal').textContent = moeda(total);
-  dadosOrcamentoAtual.total = total;
+  document.getElementById('fTotal').textContent = moeda(centavos / 100);
+  dadosOrcamentoAtual.total = centavos / 100;
 }
 
 carregarOrcamento();
