@@ -25,7 +25,10 @@
     </div>
 
     <div class="card carregando" id="cardForm" inert>
-      <h2 id="tituloForm">Carregando...</h2>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+        <h2 id="tituloForm" style="margin-bottom:0;">Carregando...</h2>
+        <button class="secundario" id="btnImprimirTopo" onclick="acaoForm(this, () => salvarEAbrir('imprimir_os.html'))" style="display:none;">🖨️ Imprimir OS</button>
+      </div>
       <input type="hidden" id="osId">
       <div class="form-grid">
         <div><label for="numeroOS">Nº da OS</label><input id="numeroOS" inputmode="numeric" autocomplete="off"></div>
@@ -113,6 +116,7 @@
 
       <div class="acoes" style="margin-top:16px;">
         <button id="btnSalvar" onclick="acaoForm(this, salvarOS)">Salvar</button>
+        <button class="secundario" id="btnSalvarImprimir" onclick="acaoForm(this, () => salvarEAbrir('imprimir_os.html'))">🖨️ Salvar e imprimir</button>
         <button class="secundario" id="btnNova" onclick="acaoForm(this, limparParaNovaOS)">Nova OS (limpar)</button>
         <button class="secundario" id="btnImprimir" onclick="acaoForm(this, () => salvarEAbrir('imprimir_os.html'))" style="display:none;">🖨️ Imprimir OS</button>
         <button class="secundario" id="btnOrcamento" onclick="acaoForm(this, () => salvarEAbrir('orcamento.html'))" style="display:none;">💰 Gerar Orçamento</button>
@@ -1080,7 +1084,8 @@ async function abrirOS(id) {
 
   valorGravado = Number(os.valor) || 0;
   calcularOrcamento();
-  ['btnImprimir', 'btnOrcamento', 'btnLacre'].forEach(b => document.getElementById(b).style.display = 'inline-block');
+  ['btnImprimir', 'btnImprimirTopo', 'btnOrcamento', 'btnLacre'].forEach(b => document.getElementById(b).style.display = 'inline-block');
+  document.getElementById('btnSalvarImprimir').style.display = 'none'; // OS já salva: vale o "Imprimir OS"
   if (usuarioAtual.perfil === 'admin') document.getElementById('btnExcluir').style.display = 'inline-block';
   const ultima = document.getElementById('ultimaAlteracao');
   ultima.style.display = os.atualizado_em ? 'block' : 'none';
@@ -1227,14 +1232,15 @@ async function salvarOS() {
   return resultado.id;
 }
 
-// Salva antes de abrir a impressão, o orçamento ou os lacres (o que sai no papel é o que está salvo)
+// Salva antes de abrir a impressão, o orçamento ou os lacres (o que sai no papel é o que está salvo).
+// Na impressão da OS vai o aviso "imprimir=1": a folha já abre a janela de impressão sozinha.
 async function salvarEAbrir(pagina) {
   const id = await salvarOS();
   if (!id) return;
   const numero = document.getElementById('numeroOS').value.trim();
   location.href = pagina === 'lacres.html'
     ? 'lacres.html?os=' + encodeURIComponent(numero) + '&voltar=' + encodeURIComponent(id)
-    : pagina + '?id=' + encodeURIComponent(id);
+    : pagina + '?id=' + encodeURIComponent(id) + (pagina === 'imprimir_os.html' ? '&imprimir=1' : '');
 }
 
 function preencherServicoAutomatico() {
@@ -1259,7 +1265,8 @@ function limparCampos() {
   document.getElementById('clienteInfo').textContent = '';
   definirCliente(null, '');
   document.getElementById('tabelaPecasUsadas').innerHTML = '';
-  ['btnImprimir', 'btnOrcamento', 'btnLacre', 'btnExcluir'].forEach(b => document.getElementById(b).style.display = 'none');
+  ['btnImprimir', 'btnImprimirTopo', 'btnOrcamento', 'btnLacre', 'btnExcluir'].forEach(b => document.getElementById(b).style.display = 'none');
+  document.getElementById('btnSalvarImprimir').style.display = 'inline-block'; // OS nova: dá para salvar e já imprimir
   document.getElementById('lacresDaOS').style.display = 'none';
   document.getElementById('ultimaAlteracao').style.display = 'none';
   valorGravado = 0;

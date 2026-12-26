@@ -143,15 +143,16 @@ async function carregarOrcamento() {
   const os = linhas[0];
   if (!os) { semOS('OS não encontrada.'); return; }
 
-  document.title = 'Orçamento ' + (os.orcamento || os.numero_os || '');
-  document.getElementById('fNumero').textContent = os.orcamento || os.numero_os || '';
+  // na CTI o orçamento leva o mesmo número da OS
+  document.title = 'Orçamento ' + (os.numero_os || '');
+  document.getElementById('fNumero').textContent = os.numero_os || '';
   document.getElementById('fData').textContent = formatarDataCurta(os.data_abertura);
 
   document.getElementById('fProduto').textContent = os.equipamentos?.tipo || '';
   document.getElementById('fMarca').textContent = os.equipamentos?.marca || '';
   document.getElementById('fModelo').textContent = os.equipamentos?.modelo || '';
   document.getElementById('fSerie').textContent = os.equipamentos?.numero_serie || '';
-  document.getElementById('fOrcamentoNum').textContent = os.orcamento || '';
+  document.getElementById('fOrcamentoNum').textContent = os.numero_os || '';
   document.getElementById('fNumeroOSRef').textContent = os.numero_os || '';
   document.getElementById('fDefeito').textContent = os.descricao_defeito || '';
 
@@ -169,7 +170,7 @@ async function carregarOrcamento() {
 
   const cliente = dadosClienteParaFolha(os.clientes);
   dadosOrcamentoAtual = {
-    numero: os.orcamento || os.numero_os || '',
+    numero: os.numero_os || '',
     clienteNome: cliente.nome || os.cliente_nome_texto || '',
     telefone: cliente.celular,
   };

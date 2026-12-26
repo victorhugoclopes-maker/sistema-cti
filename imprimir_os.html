@@ -126,7 +126,7 @@ async function carregarOSParaImpressao() {
   document.getElementById('fMarca').textContent = semRotuloDeFormulario(eq.marca, ['marca', 'capacidade']);
   document.getElementById('fCapacidade').textContent = semRotuloDeFormulario(eq.capacidade, ['capacidade', 'lacreanterior']);
   document.getElementById('fSerie').textContent = semRotuloDeFormulario(eq.numero_serie, ['lacren', 'lacreno', 'n', 'no', 'ndeserie', 'nodeserie']);
-  document.getElementById('fOrcamento').textContent = os.orcamento || '';
+  document.getElementById('fOrcamento').textContent = os.numero_os || ''; // na CTI o orçamento leva o mesmo número da OS
   document.getElementById('fDefeito').textContent = os.descricao_defeito || '';
 
   const pecas = await consultar(supabaseClient.from('os_pecas').select('nome_peca, quantidade').eq('os_id', osId).order('criado_em'));
@@ -145,6 +145,24 @@ async function carregarOSParaImpressao() {
   linhasServico.forEach((texto, i) => { padroes['linha_' + (i + 1)] = texto; });
   iniciarCamposFolha(osId, os.campos_impressao, padroes);
   acompanharLinhasFinas();
+  await imprimirSozinhaSePedido();
+}
+
+// Quem chega pelo botão "Imprimir OS" (ou "Salvar e imprimir") quer o papel: no computador a janela de
+// impressão já abre sozinha. No celular fica só a folha, porque lá o comum é usar o "Baixar PDF".
+async function imprimirSozinhaSePedido() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('imprimir') !== '1') return;
+  params.delete('imprimir'); // sai do endereço: recarregar a página ou voltar para ela não imprime de novo
+  history.replaceState(null, '', location.pathname + '?' + params.toString());
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const logo = document.querySelector('.os-logo img');
+  if (logo && !logo.complete) {
+    await new Promise(pronto => { logo.addEventListener('load', pronto, { once: true }); logo.addEventListener('error', pronto, { once: true }); setTimeout(pronto, 3000); });
+  }
+  await new Promise(pronto => requestAnimationFrame(() => requestAnimationFrame(pronto)));
+  desenharLinhasFinas();
+  window.print();
 }
 
 carregarOSParaImpressao();
