@@ -10,93 +10,95 @@
 <link rel="apple-touch-icon" href="icones/icone-180.png">
 <title>Imprimir OS</title>
 <link rel="stylesheet" href="css/folha.css">
+<link rel="stylesheet" href="css/folha_os.css">
 <script src="js/lib/supabase.js"></script>
 </head>
 <body>
 
 <div class="botoes">
   <button onclick="imprimirFolha(this)">🖨️ Imprimir / Salvar como PDF</button>
-  <button onclick="baixarFolhaPDF(this, `OS_${numeroOSAtual || 'sem_numero'}.pdf`)" style="background:#16a34a;">⬇️ Baixar PDF</button>
+  <button onclick="baixarFolhaPDF(this, `OS_${numeroOSAtual || 'sem_numero'}.pdf`, MARGEM_PDF_OS)" style="background:#16a34a;">⬇️ Baixar PDF</button>
   <button onclick="voltar()" style="background:#6b7280;">← Voltar</button>
-  <p class="dica-folha">Os campos com fundo amarelo claro podem ser preenchidos aqui mesmo. O que você digitar fica guardado nesta OS.</p>
+  <p class="dica-folha">Os campos com fundo amarelo claro podem ser preenchidos aqui mesmo. O que você digitar fica guardado nesta OS. No papel e no PDF o amarelo não aparece.</p>
   <p class="dica-folha so-celular">📱 No celular, arraste a folha para os lados para ver tudo.</p>
   <p class="dica-folha" id="dicaCadastro" style="display:none;"></p>
   <p id="estadoFolha" role="status"></p>
 </div>
 
 <div class="folha-rolagem">
-<div class="folha" id="folha">
-  <table class="cabecalho-topo">
-    <tr>
-      <td class="logo-caixa">
-        <span class="nome-cti">CTI</span>
-        <div class="subnome">MÁQUINAS E EQUIPAMENTOS<br><span class="slogan">Tudo para o seu comércio</span></div>
-      </td>
-      <td class="dados-entrada">
-        <table>
-          <tr><td class="campo">Ordem de Serviço / Entrada:</td><td id="fNumeroOS"></td></tr>
-          <tr><td class="campo">Data de entrada:</td><td id="fDataEntrada"></td></tr>
-          <tr><td class="campo">Data de Saída:</td><td id="fDataSaida"></td></tr>
-          <tr><td class="campo">Horário / Entrada:</td><td class="sem-quebra"><span class="editavel" data-campo="hora_entrada" data-rotulo="Horário de entrada" style="min-width:42px;"></span> Saída: <span class="editavel" data-campo="hora_saida" data-rotulo="Horário de saída" style="min-width:42px;"></span></td></tr>
-        </table>
-      </td>
+<div class="folha folha-os" id="folha">
+  <table class="os-grade">
+    <colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"><col class="c6"><col class="c7"><col class="c8"><col class="c9"></colgroup>
+
+    <tr class="a20">
+      <td colspan="4" rowspan="4" class="os-logo"><img src="icones/logo-cti.png" alt="CTI das Balanças - Máquinas e Equipamentos - Tudo para o seu comércio"></td>
+      <td colspan="5" class="os-topo"><b>Ordem de Serviço / Entrada:</b> <span id="fNumeroOS"></span></td>
     </tr>
-  </table>
+    <tr class="a20"><td colspan="5" class="os-topo"><b>Data de entrada:</b> <span id="fDataEntrada"></span></td></tr>
+    <tr class="a20"><td colspan="5" class="os-topo"><b>Data de Saída:</b> <span id="fDataSaida"></span></td></tr>
+    <tr class="a20"><td colspan="5" class="os-topo"><div class="os-fila"><b>Horário / Entrada:</b><span class="editavel os-hora-e" data-campo="hora_entrada" data-rotulo="Horário de entrada"></span><b>Saída:</b><span class="editavel os-hora-s" data-campo="hora_saida" data-rotulo="Horário de saída"></span></div></td></tr>
 
-  <div class="titulo-secao">Assistência Técnica Autorizada Permissão 70000387</div>
-  <table>
-    <tr><td class="rotulo">Empresa</td><td>LLEBESAI REPARAÇÃO DE MÁQUINAS LTDA</td><td class="rotulo-pequeno">CNPJ</td><td class="col-curta">07.606.352.0001.34</td></tr>
-    <tr><td class="rotulo">Endereço</td><td>RUA TAJURI, 364</td><td class="rotulo-pequeno">Bairro</td><td>VICENTE DE CARVALHO</td></tr>
-    <tr><td class="rotulo">Cidade/ UF</td><td>RIO DE JANEIRO - RJ</td><td class="rotulo-pequeno">CEP</td><td>21371-100</td></tr>
-    <tr><td class="rotulo">Nome</td><td>FRANKLIN OLIVEIRA / VERA LUCIA</td><td class="rotulo-pequeno">Celular</td><td>99946-2687</td></tr>
-    <tr><td class="rotulo">Email</td><td>veractidasbalancas@gmail.com</td><td class="rotulo-pequeno">Fone</td><td>3301-5703</td></tr>
-  </table>
+    <tr class="a20"><td colspan="9" class="os-titulo">Assistência Técnica Autorizada Permissão 70000387</td></tr>
+    <tr class="a23"><td class="ar">Empresa</td><td colspan="4">LLEBESAI REPARAÇÃO DE MÁQUINAS LTDA</td><td colspan="2" class="ar">CNPJ</td><td colspan="2">07.606.352.0001.34</td></tr>
+    <tr class="a23"><td class="ar">Endereço</td><td colspan="4">RUA TAJURI, 364</td><td colspan="2" class="ar9">Bairro</td><td colspan="2">VICENTE DE CARVALHO</td></tr>
+    <tr class="a23"><td class="ar">Cidade/ UF</td><td colspan="4">RIO DE JANEIRO - RJ</td><td colspan="2" class="ar">CEP</td><td colspan="2">21371-100</td></tr>
+    <tr class="a23"><td class="ar">Nome</td><td colspan="4">FRANKLIN OLIVEIRA / VERA LUCIA</td><td colspan="2" class="ar">Celular</td><td colspan="2">99946-2687 <img class="os-zap" alt="WhatsApp" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA0AAAAOCAIAAAB7HQGFAAAB8ElEQVR4AQXBBWKcTBgA0G+GgRUc4u7ucoBf216gp627e+NZq6whWWRw6HuoCPwIpwWXd8HCgPtgEygVgCrAiyDmkJIEK2yVAEeyJCwAvNS5Mmpf6yeSpqZBvjm/PS3P6KCWWQIABHBGC0oz+uHk3f3Pj77UvgmKnNDsYvFif3n/eOF4XBzFqERSyDKSvvj8/MXJi6ycSBNC22gzGXn07gEduDIjCQtljlUwBa8g+fvTdy2jdvT34Z27/0tTVWlGSEphy2g2uzWXunGYYAo0gKjVbxrULCppVS7fJGZn8FMaqbTtn9eNS8PqO46DETA3gZUzeYyiJ28eX/bPxaGqOMIvbCxgrnC8QRxHvh8QFjjH8yRFlrB0cvJteGn4v//+KzFVNdPCZjjEDsmygiOM3cLTFX1mctYxB0WEvr//Wj+vAc0TL16ZXuG5ar9rSLxIVKQxLNb44WFxrJP+7l71+03bPLnBDlkf3V6fWx/Txzm2TDIAy3CYgJ1VFytxtW3/dgdeGCS7s5tjpfFKxuMElUslFBWJmzstqxESGnB+z+5SSuWyin0mMhOFaOsLG1PD0+Ti63XjV42Cxw9XYxIFTpInKCSJygrT6vzSzIosiDkAKtKiZ9ionPNyNYIoyD0GcUyCrLY9P7HIMkwc5RHEfwBwyBEeAZoe0wAAAABJRU5ErkJggg=="></td></tr>
+    <tr class="a23"><td class="ar">Email</td><td colspan="4">veractidasbalancas@gmail.com</td><td colspan="2" class="ar">Fone</td><td colspan="2">3301-5703</td></tr>
 
-  <div class="titulo-secao">CLIENTE</div>
-  <table>
-    <tr><td class="rotulo">Empresa:</td><td id="fClienteEmpresa"></td><td class="rotulo-pequeno">CNPJ</td><td class="editavel col-curta" data-campo="cliente_cnpj" data-rotulo="CNPJ do cliente"></td></tr>
-    <tr><td class="rotulo">Endereço:</td><td id="fClienteEndereco"></td><td class="rotulo-pequeno">Bairro</td><td class="editavel" data-campo="cliente_bairro" data-rotulo="Bairro do cliente"></td></tr>
-    <tr><td class="rotulo">Cidade/UF</td><td class="editavel" data-campo="cliente_cidade" data-rotulo="Cidade e UF do cliente"></td><td class="rotulo-pequeno">CEP</td><td class="editavel" data-campo="cliente_cep" data-rotulo="CEP do cliente"></td></tr>
-    <tr><td class="rotulo">Nome:</td><td id="fClienteNome"></td><td class="rotulo-pequeno">Celular</td><td id="fClienteTelefone"></td></tr>
-    <tr><td class="rotulo">Email:</td><td class="editavel" data-campo="cliente_email" data-rotulo="E-mail do cliente"></td><td class="rotulo-pequeno">Fone</td><td class="editavel" data-campo="cliente_fone" data-rotulo="Telefone fixo do cliente"></td></tr>
-  </table>
+    <tr class="a20"><td colspan="9" class="os-titulo cal">CLIENTE</td></tr>
+    <tr class="a23"><td>Empresa:</td><td colspan="4" class="editavel" id="fClienteEmpresa" data-campo="cliente_empresa" data-rotulo="Empresa do cliente"></td><td colspan="2">CNPJ</td><td colspan="2" class="editavel" data-campo="cliente_cnpj" data-rotulo="CNPJ do cliente"></td></tr>
+    <tr class="a23"><td>Endereço:</td><td colspan="4" class="editavel" id="fClienteEndereco" data-campo="cliente_endereco" data-rotulo="Endereço do cliente"></td><td colspan="2">Bairro</td><td colspan="2" class="editavel" data-campo="cliente_bairro" data-rotulo="Bairro do cliente"></td></tr>
+    <tr class="a23"><td>Cidade/UF</td><td colspan="4" class="editavel" data-campo="cliente_cidade" data-rotulo="Cidade e UF do cliente"></td><td colspan="2">CEP</td><td colspan="2" class="editavel" data-campo="cliente_cep" data-rotulo="CEP do cliente"></td></tr>
+    <tr class="a23"><td>Nome:</td><td colspan="4" class="editavel" id="fClienteNome" data-campo="cliente_nome" data-rotulo="Nome do contato no cliente"></td><td colspan="2">Celular</td><td colspan="2" class="editavel" id="fClienteTelefone" data-campo="cliente_celular" data-rotulo="Celular do cliente"></td></tr>
+    <tr class="a23"><td>Email:</td><td colspan="4" class="editavel" data-campo="cliente_email" data-rotulo="E-mail do cliente"></td><td colspan="2">Fone</td><td colspan="2" class="editavel" data-campo="cliente_fone" data-rotulo="Telefone fixo do cliente"></td></tr>
 
-  <div class="titulo-secao">Descrição da Balança e ou Equipamento</div>
-  <table>
-    <tr><td class="rotulo">Produto</td><td id="fProduto"></td><td class="rotulo-pequeno">Marca</td><td id="fMarca"></td><td class="rotulo-pequeno">Capacidade</td><td id="fCapacidade"></td></tr>
-    <tr><td class="rotulo">Lacre anterior</td><td class="editavel" data-campo="lacre_anterior" data-rotulo="Lacre anterior"></td><td class="rotulo-pequeno">Inventario</td><td class="editavel" data-campo="inventario" data-rotulo="Inventário"></td><td class="rotulo-pequeno">Nº de Série</td><td id="fSerie"></td></tr>
-    <tr><td class="rotulo">Lacre Nº</td><td class="editavel" data-campo="lacre_numero" data-rotulo="Número do lacre"></td><td class="rotulo-pequeno">Selo Nº</td><td class="editavel" data-campo="selo_numero" data-rotulo="Número do selo"></td><td class="rotulo-pequeno">Orçamento</td><td id="fOrcamento"></td></tr>
-  </table>
+    <tr class="a20"><td colspan="9" class="os-titulo">Descrição da Balança e ou Equipamento</td></tr>
+    <tr class="a26"><td class="ar">Produto</td><td id="fProduto"></td><td class="ar">Marca</td><td colspan="3" id="fMarca"></td><td colspan="2" class="ar">Capacidade</td><td id="fCapacidade"></td></tr>
+    <tr class="a26"><td class="ar os-duas">Lacre anterior</td><td class="editavel" data-campo="lacre_anterior" data-rotulo="Lacre anterior"></td><td class="ar">Inventario</td><td colspan="3" class="editavel" data-campo="inventario" data-rotulo="Inventário"></td><td colspan="2" class="ar">Nº de Série</td><td id="fSerie"></td></tr>
+    <tr class="a26"><td class="ar">Lacre Nº</td><td class="editavel" data-campo="lacre_numero" data-rotulo="Número do lacre"></td><td>Selo Nº</td><td colspan="3" class="editavel" data-campo="selo_numero" data-rotulo="Número do selo"></td><td colspan="2">Orçamento</td><td id="fOrcamento"></td></tr>
 
-  <table>
-    <tr><td class="rotulo" style="width:140px;">Descrição do Defeito:</td><td id="fDefeito"></td></tr>
-    <tr><td class="rotulo">Peças substituídas:</td><td id="fPecas"></td></tr>
-    <tr class="assinatura-linha"><td colspan="2" class="editavel" data-campo="linha_1" data-rotulo="Serviço realizado ou observação"></td></tr>
-    <tr class="assinatura-linha"><td colspan="2" class="editavel" data-campo="linha_2" data-rotulo="Observação"></td></tr>
-  </table>
+    <tr class="a23"><td colspan="9"><span class="ar">Descrição do Defeito:</span> <span id="fDefeito"></span></td></tr>
+    <tr class="a23"><td colspan="9"><span class="ar">Peças substituídas:</span> <span id="fPecas"></span></td></tr>
+    <tr class="a23"><td colspan="9" class="editavel os-linha" data-campo="linha_1" data-rotulo="Serviço realizado ou observação, linha 1"></td></tr>
+    <tr class="a23"><td colspan="9" class="editavel os-linha" data-campo="linha_2" data-rotulo="Serviço realizado ou observação, linha 2"></td></tr>
+    <tr class="a23"><td colspan="9" class="editavel os-linha" data-campo="linha_3" data-rotulo="Serviço realizado ou observação, linha 3"></td></tr>
+    <tr class="a23"><td colspan="9" class="editavel os-linha" data-campo="linha_4" data-rotulo="Serviço realizado ou observação, linha 4"></td></tr>
+    <tr class="a22"><td colspan="9" class="editavel os-linha" data-campo="linha_5" data-rotulo="Serviço realizado ou observação, linha 5"></td></tr>
 
-  <table>
-    <tr>
-      <td style="width:60%;">Aprovado pelo cliente: <span class="editavel" data-campo="aprovado_por" data-rotulo="Aprovado pelo cliente" style="width:60%;"></span></td>
-      <td>RG: <span class="editavel" data-campo="aprovado_rg" data-rotulo="RG do cliente" style="width:60%;"></span></td>
-    </tr>
-    <tr>
-      <td>Executado Pelo Técnico <span class="editavel" data-campo="tecnico" data-rotulo="Técnico" style="width:50%;"></span></td>
-      <td class="sem-quebra">RG: <span class="editavel" data-campo="tecnico_rg" data-rotulo="RG do técnico" style="width:26%;"></span> &nbsp; ( <span class="editavel" data-campo="x_oficina" data-rotulo="Marque X se foi na oficina" style="min-width:14px;text-align:center;"></span> ) Oficina &nbsp; ( <span class="editavel" data-campo="x_local" data-rotulo="Marque X se foi no local" style="min-width:14px;text-align:center;"></span> ) Local</td>
-    </tr>
-  </table>
+    <tr class="a23"><td colspan="9"><div class="os-fila">
+      <span class="os-a1">Aprovado pelo cliente:<span class="editavel" data-campo="aprovado_por" data-rotulo="Aprovado pelo cliente"></span></span>
+      <span class="os-a2">RG:<span class="editavel" data-campo="aprovado_rg" data-rotulo="RG do cliente"></span></span>
+    </div></td></tr>
+    <tr class="a23"><td colspan="9"><div class="os-fila">
+      <span class="os-e1">Executado Pelo Técnico<span class="editavel" data-campo="tecnico" data-rotulo="Técnico"></span></span>
+      <span class="os-e2">RG:<span class="editavel" data-campo="tecnico_rg" data-rotulo="RG do técnico"></span></span>
+      <b class="os-e3">(<span class="editavel os-x" data-campo="x_oficina" data-rotulo="Marque X se foi na oficina"></span>) Oficina</b>
+      <b class="os-e4">(<span class="editavel os-x" data-campo="x_local" data-rotulo="Marque X se foi no local"></span>) Local</b>
+    </div></td></tr>
 
-  <div class="aviso">ATENDIMENTO EXTERNO NÃO AUTORIZADO SERÁ COBRADO O VALOR DA VISITA TÉCNICA – R$ 190,00</div>
+    <tr class="a24"><td colspan="9" class="os-aviso">ATENDIMENTO EXTERNO NÃO AUTORIZADO SERÁ COBRADO O VALOR DA VISITA TÉCNICA – R$ 190,00</td></tr>
+  </table>
 </div>
 </div>
 
 <script src="js/config.js"></script>
 <script src="js/folha.js"></script>
 <script>
+// margens do PDF baixado (em mm: alto, esquerda, baixo, direita): a folha fica no mesmo lugar do modelo de papel
+const MARGEM_PDF_OS = [14.53, 9.17, 7, 8.64];
+
 function formatarDataCurta(d) {
   if (!d) return '';
   const [ano, mes, dia] = d.split('-');
   return `${dia}/${mes}/${ano}`;
+}
+
+// Cadastros antigos ficaram com o nome do campo do formulário no lugar do dado
+// ("LacreNº" como número de série, "Marca" como produto...). Na folha, isso sai em branco.
+function semRotuloDeFormulario(valor, rotulos) {
+  const v = String(valor || '').trim();
+  const chave = v.toLowerCase().replace(/[\s.:º°ª]/g, '');
+  return rotulos.includes(chave) ? '' : v;
 }
 
 let numeroOSAtual = '';
@@ -119,24 +121,30 @@ async function carregarOSParaImpressao() {
   document.getElementById('fDataEntrada').textContent = formatarDataCurta(os.data_abertura);
   document.getElementById('fDataSaida').textContent = formatarDataCurta(os.data_conclusao);
 
-  document.getElementById('fProduto').textContent = os.equipamentos?.tipo || '';
-  document.getElementById('fMarca').textContent = os.equipamentos?.marca || '';
-  document.getElementById('fCapacidade').textContent = os.equipamentos?.capacidade || '';
-  document.getElementById('fSerie').textContent = os.equipamentos?.numero_serie || '';
+  const eq = os.equipamentos || {};
+  document.getElementById('fProduto').textContent = semRotuloDeFormulario(eq.tipo, ['produto', 'marca']);
+  document.getElementById('fMarca').textContent = semRotuloDeFormulario(eq.marca, ['marca', 'capacidade']);
+  document.getElementById('fCapacidade').textContent = semRotuloDeFormulario(eq.capacidade, ['capacidade', 'lacreanterior']);
+  document.getElementById('fSerie').textContent = semRotuloDeFormulario(eq.numero_serie, ['lacren', 'lacreno', 'n', 'no', 'ndeserie', 'nodeserie']);
   document.getElementById('fOrcamento').textContent = os.orcamento || '';
   document.getElementById('fDefeito').textContent = os.descricao_defeito || '';
 
   const pecas = await consultar(supabaseClient.from('os_pecas').select('nome_peca, quantidade').eq('os_id', osId).order('criado_em'));
   document.getElementById('fPecas').textContent = pecas.map(p => `${p.nome_peca} (x${Number(p.quantidade)})`).join(', ');
 
+  // o serviço realizado vai nas linhas em branco, repartido para caber em cada uma
+  if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) { /* segue com a letra que tiver */ } }
+  const linhasServico = repartirNasLinhasDaFolha(os.servico_realizado, document.querySelectorAll('.os-linha'));
+
   // o que vem sozinho do sistema; cada campo ainda pode ser corrigido à mão na tela
   const padroes = {
     ...preencherClienteNaFolha(os),
     ...(await lacresDaOSParaFolha(os.numero_os)),
     tecnico: os.tecnico || '',
-    linha_1: os.servico_realizado || '',
   };
+  linhasServico.forEach((texto, i) => { padroes['linha_' + (i + 1)] = texto; });
   iniciarCamposFolha(osId, os.campos_impressao, padroes);
+  acompanharLinhasFinas();
 }
 
 carregarOSParaImpressao();

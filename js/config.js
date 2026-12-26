@@ -72,7 +72,7 @@ function telefoneParaWhatsApp(telefone) {
 // o que já estava escrito nos campos antigos, como "Razão Social — 12.345.678/0001-90"
 // na empresa ou "E-mail: x | CEP: y" nas observações.
 function dadosClienteParaFolha(c) {
-  const vazio = { nome: '', empresa: '', cnpj: '', endereco: '', bairro: '', cidade: '', cep: '', email: '', celular: '', fone: '' };
+  const vazio = { nome: '', empresa: '', empresaFolha: '', nomeFolha: '', cnpj: '', endereco: '', bairro: '', cidade: '', cep: '', email: '', celular: '', fone: '' };
   if (!c) return vazio;
   const textoEmpresa = String(c.empresa || '');
   const achado = textoEmpresa.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/);
@@ -83,10 +83,23 @@ function dadosClienteParaFolha(c) {
     const m = obs.match(new RegExp(rotulo + ':\\s*([^|]+)', 'i'));
     return m ? m[1].trim() : '';
   };
+  const cnpj = c.cnpj || (achado ? achado[0] : '');
+  // Na folha de papel, "Empresa" é a firma e "Nome" é a pessoa de contato. No cadastro antigo o nome
+  // da firma ficou muitas vezes só em "nome" (a empresa tinha só o CNPJ) e o contato nas observações.
+  const semTracoNasPontas = (t) => String(t || '').replace(/^[\s—–-]+/, '').replace(/[\s—–-]+$/, '').trim();
+  const nomeLimpo = semTracoNasPontas(c.nome);
+  const contato = pega('Contato');
+  let empresaFolha = empresa, nomeFolha = nomeLimpo;
+  if (cnpj || contato || empresa) {
+    if (!empresaFolha) { empresaFolha = nomeLimpo; nomeFolha = contato; }
+    else if (semAcento(empresaFolha) === semAcento(nomeLimpo)) nomeFolha = contato;
+  }
   return {
     nome: c.nome || '',
     empresa,
-    cnpj: c.cnpj || (achado ? achado[0] : ''),
+    empresaFolha,
+    nomeFolha,
+    cnpj,
     endereco: c.endereco || '',
     bairro: c.bairro || '',
     cidade: c.cidade || '',

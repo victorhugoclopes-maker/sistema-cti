@@ -1,0 +1,104 @@
+/* Folha da OS igual ao modelo de papel da CTI.
+   As medidas (em pontos) foram tiradas do próprio modelo: largura das colunas, altura das linhas,
+   tipo e tamanho das letras. Usado só em imprimir_os.html, carregado depois de folha.css. */
+
+/* Papel sem margem do navegador: assim não saem data, endereço do site nem número de página.
+   O lugar da folha no papel (41 pt do alto e 26 pt da esquerda, como no modelo) é dado mais abaixo. */
+@page { size: A4 portrait; margin: 0; }
+
+/* Letra reserva: celular não tem a Calibri do modelo. Nesse caso usa a letra do próprio aparelho
+   um pouco menor, para ocupar o mesmo espaço da Calibri e a folha não mudar de formato.
+   Não baixa nada da internet: só dá outro tamanho a uma letra que o aparelho já tem. */
+@font-face { font-family: "CTI Reserva A"; font-weight: normal; size-adjust: 88%;
+  src: local("Arial"), local("ArialMT"), local("Helvetica Neue"), local("Helvetica"), local("Liberation Sans"), local("LiberationSans"); }
+@font-face { font-family: "CTI Reserva A"; font-weight: bold; size-adjust: 88%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Neue Bold"), local("Helvetica-Bold"), local("Liberation Sans Bold"), local("LiberationSans-Bold"); }
+@font-face { font-family: "CTI Reserva R"; font-weight: normal; size-adjust: 90%;
+  src: local("Roboto"), local("Roboto Regular"), local("Roboto-Regular"); }
+@font-face { font-family: "CTI Reserva R"; font-weight: bold; size-adjust: 90%;
+  src: local("Roboto Bold"), local("Roboto-Bold"); }
+
+.folha.folha-os {
+  --os-calibri: Calibri, Carlito, "CTI Reserva A", "CTI Reserva R", Arial, Helvetica, sans-serif;
+  position: relative; width: 544.8pt; min-width: 544.8pt; max-width: none; margin: 0 auto; border: none; background: #fff;
+  font-family: var(--os-calibri); font-size: 11pt; line-height: 1.15; color: #000;
+  font-kerning: none; font-variant-ligatures: none; /* o modelo foi feito no Word, que não aproxima nem emenda as letras */
+}
+.folha-os .os-grade { width: 544.8pt; table-layout: fixed; border-collapse: collapse; }
+.folha-os .os-grade col.c1 { width: 62.43pt; }
+.folha-os .os-grade col.c2 { width: 120.5pt; }
+.folha-os .os-grade col.c3 { width: 64.05pt; }
+.folha-os .os-grade col.c4 { width: 63.63pt; }
+.folha-os .os-grade col.c5 { width: 1.6pt; }
+.folha-os .os-grade col.c6 { width: 48.04pt; }
+.folha-os .os-grade col.c7 { width: 1.61pt; }
+.folha-os .os-grade col.c8 { width: 69.25pt; }
+.folha-os .os-grade col.c9 { width: 113.67pt; }
+
+.folha-os .os-grade td {
+  border: 1px solid #000; padding: 0 5.2pt 0 5.4pt; vertical-align: middle; background: transparent;
+  overflow-wrap: anywhere; word-break: normal;
+}
+/* rótulos não quebram no meio da palavra (só "Lacre anterior" ocupa duas linhas, como no modelo) */
+.folha-os .os-grade tr.a23 > td:nth-child(odd):not([colspan="9"]),
+.folha-os .os-grade tr.a26 > td:nth-child(odd):not(.os-duas) { white-space: nowrap; overflow-wrap: normal; }
+
+/* altura das linhas do modelo (se o texto não couber, a linha cresce) */
+.folha-os tr.a20 > td { height: 20.42pt; }
+.folha-os tr.a23 > td { height: 23.22pt; }
+.folha-os tr.a22 > td { height: 22.82pt; }
+.folha-os tr.a24 > td { height: 23.62pt; }
+.folha-os tr.a26 > td { height: 26.02pt; }
+
+/* letras: rótulos em Arial 10, valores em Calibri 11, como no modelo */
+.folha-os .ar { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 10pt; }
+.folha-os .ar9 { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 9pt; }
+.folha-os .os-topo b, .folha-os .os-titulo, .folha-os .os-aviso { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-weight: bold; }
+.folha-os .os-topo b { font-size: 10pt; }
+.folha-os .os-titulo { font-size: 11pt; text-align: center; }
+.folha-os .os-titulo.cal { font-family: var(--os-calibri); font-size: 12pt; }
+.folha-os .os-aviso { font-size: 10pt; color: #f00; text-align: center; }
+
+/* logo, do tamanho e no lugar em que está no modelo */
+.folha-os td.os-logo { text-align: center; padding: 0; }
+.folha-os .os-logo img { display: inline-block; width: 207.75pt; height: 37.5pt; vertical-align: middle; }
+.folha-os img.os-zap { width: 9.9pt; height: 10.6pt; vertical-align: -1.5pt; }
+
+/* linha do horário: "Saída:" fica na mesma posição do modelo */
+.folha-os .os-fila { display: flex; align-items: center; width: 100%; }
+.folha-os .os-fila .editavel.os-hora-e { flex: 0 0 47pt; margin: 0 2.8pt 0 3pt; }
+.folha-os .os-fila .editavel.os-hora-s { flex: 1 1 auto; margin: 0 0 0 3pt; min-width: 0; }
+
+/* assinaturas: "RG:", "( ) Oficina" e "( ) Local" nas posições do modelo */
+.folha-os .os-a1 { flex: 0 0 331.5pt; display: flex; align-items: center; min-width: 0; }
+.folha-os .os-a2 { flex: 1 1 auto; display: flex; align-items: center; min-width: 0; }
+.folha-os .os-e1 { flex: 0 0 266.6pt; display: flex; align-items: center; min-width: 0; }
+.folha-os .os-e2 { flex: 0 0 122.9pt; display: flex; align-items: center; min-width: 0; }
+.folha-os .os-e3 { flex: 0 0 66.9pt; white-space: nowrap; }
+.folha-os .os-e4 { flex: 1 1 auto; white-space: nowrap; }
+.folha-os .os-fila .editavel { flex: 1 1 auto; min-width: 0; margin: 0 4pt 0 3pt; }
+.folha-os .os-fila .editavel.os-x { display: inline-block; flex: none; width: 12.5pt; min-width: 12.5pt; text-align: center; padding: 0; margin: 0; }
+
+/* campos que dá para preencher na tela */
+.folha-os .editavel {
+  font-family: var(--os-calibri); font-size: 11pt; line-height: 1.15;
+  border: none; padding: 0; min-height: 12.6pt; background: transparent;
+}
+.folha-os .os-grade td.editavel { display: table-cell; width: auto; min-width: 0; border: 1px solid #000; padding: 0 5.2pt 0 5.4pt; }
+.folha-os span.editavel { display: inline-block; min-width: 20pt; }
+.folha-os .editavel:focus { outline: 2px solid #60a5fa; outline-offset: -1px; }
+
+/* linhas finas como as do modelo: desenhadas por cima da grade só no papel (ver folha.js) */
+.folha-os .os-linhas { display: none; position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+
+@media screen {
+  body:not(.gerando-pdf) .folha-os .editavel { background: #fffbe6; }
+}
+@media print {
+  .folha.folha-os { margin: 41.05pt 0 0 25.85pt; }
+  .folha-os .os-grade tr { break-inside: avoid; }
+  .folha-os .editavel:focus { outline: none; }
+  .folha-os.linhas-finas .os-grade td, .folha-os.linhas-finas .os-grade td.editavel { border-color: transparent; }
+  .folha-os.linhas-finas .os-linhas { display: block; }
+}
+body.gerando-pdf .folha-os .editavel:focus { outline: none; }

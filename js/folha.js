@@ -124,7 +124,8 @@ async function imprimirFolha(botao) {
 }
 
 // Gera o arquivo PDF. A biblioteca é grande, então só é carregada quando o botão é usado.
-async function baixarFolhaPDF(botao, nomeArquivo) {
+// margem: em mm; um número só, ou [alto, esquerda, baixo, direita].
+async function baixarFolhaPDF(botao, nomeArquivo, margem) {
   document.activeElement?.blur();
   await acao(botao, async () => {
     await guardarCamposFolha();
@@ -132,7 +133,7 @@ async function baixarFolhaPDF(botao, nomeArquivo) {
     document.body.classList.add('gerando-pdf');
     try {
       await html2pdf().set({
-        margin: 8,
+        margin: margem || 8,
         filename: nomeArquivo,
         image: { type: 'jpeg', quality: 0.98 },
         html2canvas: { scale: 2 },
@@ -147,9 +148,10 @@ async function baixarFolhaPDF(botao, nomeArquivo) {
 // Dados do cliente nas células da folha. Devolve os padrões dos campos que dá para corrigir à mão.
 function preencherClienteNaFolha(os) {
   const d = dadosClienteParaFolha(os.clientes);
-  document.getElementById('fClienteEmpresa').textContent = d.empresa;
+  const nome = os.clientes ? d.nomeFolha : (os.cliente_nome_texto || '');
+  document.getElementById('fClienteEmpresa').textContent = d.empresaFolha;
   document.getElementById('fClienteEndereco').textContent = d.endereco;
-  document.getElementById('fClienteNome').textContent = d.nome || os.cliente_nome_texto || '';
+  document.getElementById('fClienteNome').textContent = nome;
   document.getElementById('fClienteTelefone').textContent = d.celular;
 
   // dica (não sai no papel) quando faltam dados no cadastro
@@ -163,7 +165,10 @@ function preencherClienteNaFolha(os) {
       dica.style.display = 'none';
     }
   }
-  return { cliente_cnpj: d.cnpj, cliente_bairro: d.bairro, cliente_cidade: d.cidade, cliente_cep: d.cep, cliente_email: d.email, cliente_fone: d.fone };
+  return {
+    cliente_empresa: d.empresaFolha, cliente_endereco: d.endereco, cliente_nome: nome, cliente_celular: d.celular,
+    cliente_cnpj: d.cnpj, cliente_bairro: d.bairro, cliente_cidade: d.cidade, cliente_cep: d.cep, cliente_email: d.email, cliente_fone: d.fone,
+  };
 }
 
 // Lacres e selos registrados para a OS (texto pronto para a folha)
@@ -174,4 +179,100 @@ async function lacresDaOSParaFolha(numeroOS) {
     lacre_numero: usados.filter(u => u.tipo === 'Lacre').map(u => u.numero).join(', '),
     selo_numero: usados.filter(u => u.tipo !== 'Lacre').map(u => Number(u.numero).toLocaleString('pt-BR')).join(', '),
   };
+}
+
+// Reparte um texto comprido pelas linhas em branco da folha, do jeito que se escreveria à mão:
+// enche uma linha, passa para a de baixo. O que não couber fica todo na última.
+function repartirNasLinhasDaFolha(texto, celulas) {
+  const palavras = String(texto || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const lista = [...celulas];
+  if (!palavras.length || !lista.length) return [];
+  const estilo = getComputedStyle(lista[0]);
+  const largura = (lista[0].clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight)) * 0.985;
+  const pincel = document.createElement('canvas').getContext('2d');
+  pincel.font = `${estilo.fontStyle} ${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`;
+  const linhas = [];
+  let atual = '';
+  for (const palavra of palavras) {
+    const tentativa = atual ? atual + ' ' + palavra : palavra;
+    if (!atual || pincel.measureText(tentativa).width <= largura) atual = tentativa;
+    else { linhas.push(atual); atual = palavra; }
+  }
+  if (atual) linhas.push(atual);
+  if (linhas.length > lista.length) linhas.push(linhas.splice(lista.length - 1).join(' '));
+  return linhas;
+}
+
+// ---- Linhas finas no papel ----
+// O navegador não imprime borda mais fina que 0,75 pt, e o modelo de papel da CTI usa linhas de 0,4 pt.
+// Então, só na impressão, a grade é redesenhada por cima em SVG (que aceita linha fina) e as bordas
+// normais ficam invisíveis. Na tela e no PDF baixado continuam as bordas normais.
+let linhasFinasPedido = 0;
+function desenharLinhasFinas() {
+  const folha = document.querySelector('.folha-os');
+  const grade = folha && folha.querySelector('.os-grade');
+  if (!grade) return;
+  try {
+    const base = folha.getBoundingClientRect();
+    const horizontais = new Map(), verticais = new Map(); // posição da linha -> pedaços [início, fim]
+    const guarda = (mapa, pos, a, b) => {
+      const chave = Math.round(pos * 50) / 50;
+      if (!mapa.has(chave)) mapa.set(chave, []);
+      mapa.get(chave).push([a, b]);
+    };
+    grade.querySelectorAll('td').forEach(td => {
+      const r = td.getBoundingClientRect();
+      const x0 = r.left - base.left, x1 = r.right - base.left, y0 = r.top - base.top, y1 = r.bottom - base.top;
+      guarda(horizontais, y0, x0, x1); guarda(horizontais, y1, x0, x1);
+      guarda(verticais, x0, y0, y1); guarda(verticais, x1, y0, y1);
+    });
+    const junta = (pedacos) => {
+      const ordenados = pedacos.slice().sort((p, q) => p[0] - q[0]);
+      const saida = [];
+      for (const [a, b] of ordenados) {
+        const ultimo = saida[saida.length - 1];
+        if (ultimo && a <= ultimo[1] + 0.3) ultimo[1] = Math.max(ultimo[1], b);
+        else saida.push([a, b]);
+      }
+      return saida;
+    };
+    const n = (v) => (Math.round(v * 100) / 100).toString();
+    let caminho = '';
+    horizontais.forEach((pedacos, y) => junta(pedacos).forEach(([a, b]) => { caminho += `M${n(a)} ${n(y)}H${n(b)}`; }));
+    verticais.forEach((pedacos, x) => junta(pedacos).forEach(([a, b]) => { caminho += `M${n(x)} ${n(a)}V${n(b)}`; }));
+    const NS = 'http://www.w3.org/2000/svg';
+    let svg = folha.querySelector('.os-linhas');
+    if (!svg) {
+      svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('class', 'os-linhas');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.appendChild(document.createElementNS(NS, 'path'));
+      folha.appendChild(svg);
+    }
+    svg.setAttribute('width', n(base.width)); svg.setAttribute('height', n(base.height));
+    svg.setAttribute('viewBox', `0 0 ${n(base.width)} ${n(base.height)}`);
+    const traco = svg.firstChild;
+    traco.setAttribute('d', caminho);
+    traco.setAttribute('fill', 'none'); traco.setAttribute('stroke', '#000');
+    traco.setAttribute('stroke-width', '0.533'); traco.setAttribute('stroke-linecap', 'square');
+    folha.classList.add('linhas-finas');
+  } catch (e) {
+    folha.classList.remove('linhas-finas'); // se algo der errado, a impressão sai com as bordas normais
+  }
+}
+function pedirLinhasFinas() {
+  cancelAnimationFrame(linhasFinasPedido);
+  linhasFinasPedido = requestAnimationFrame(desenharLinhasFinas);
+}
+// Redesenha sempre que a grade mudar de tamanho (texto digitado, janela, antes de imprimir)
+function acompanharLinhasFinas() {
+  const grade = document.querySelector('.folha-os .os-grade');
+  if (!grade) return;
+  desenharLinhasFinas();
+  if (window.ResizeObserver) new ResizeObserver(pedirLinhasFinas).observe(grade);
+  grade.addEventListener('input', pedirLinhasFinas);
+  window.addEventListener('resize', pedirLinhasFinas);
+  window.addEventListener('beforeprint', desenharLinhasFinas);
+  const logo = grade.querySelector('.os-logo img');
+  if (logo && !logo.complete) logo.addEventListener('load', pedirLinhasFinas);
 }
